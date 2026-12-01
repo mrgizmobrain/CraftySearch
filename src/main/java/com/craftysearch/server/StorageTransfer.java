@@ -12,6 +12,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Prediction;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -153,8 +154,9 @@ public final class StorageTransfer {
         while (!taken.isEmpty()) {
             ItemStack part = taken.split(Math.min(taken.getCount(), maxStack));
             if (drop) {
-                // As the drop key throws it from the hand.
-                player.drop(part, false, true);
+                // As the drop key throws it from the hand, counted as dropped. Unlike the drop key's,
+                // the client didn't throw it first itself, so it's the server's alone (26.3).
+                player.drop(part, true, Prediction.SERVER_ONLY);
                 continue;
             }
             // The scroll wheel over an inventory stack fills that stack first (spec 3.5), unless it's locked.
@@ -165,7 +167,7 @@ public final class StorageTransfer {
                 part = ContainerInsert.insert(found.stream().filter(f -> f.kind().acceptsPutAway())
                         .flatMap(f -> f.halves().stream()).toList(), part);
             }
-            if (!part.isEmpty()) player.getInventory().placeItemBackInInventory(part);
+            if (!part.isEmpty()) player.getInventory().placeItemBackInInventory(part, Prediction.SERVER_ONLY);
         }
         return null;
     }

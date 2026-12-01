@@ -11,6 +11,7 @@ import net.minecraft.network.protocol.game.ClientboundPlaceGhostRecipePacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Prediction;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.StackedItemContents;
@@ -324,7 +325,7 @@ public final class StorageCrafting {
         if (!taken.isEmpty()) {
             // Only if the simulation was wrong: put it back where it came from, which has room now.
             ItemStack rest = ContainerInsert.insert(List.of(take.container()), taken);
-            if (!rest.isEmpty()) player.getInventory().placeItemBackInInventory(rest);
+            if (!rest.isEmpty()) player.getInventory().placeItemBackInInventory(rest, Prediction.SERVER_ONLY);
         }
     }
 
