@@ -23,7 +23,6 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
-import org.lwjgl.glfw.GLFW;
 
 /**
  * Client entrypoint. Storage panel, recipe book integration and the
@@ -34,7 +33,7 @@ public class CraftySearchClient implements ClientModInitializer {
             KeyMapping.Category.register(Identifier.fromNamespaceAndPath(CraftySearch.MOD_ID, "main"));
 
     public static final KeyMapping OPEN_STORAGE = new KeyMapping(
-            "key.craftysearch.open_storage", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, CATEGORY);
+            "key.craftysearch.open_storage", InputConstants.Type.KEYSYM, InputConstants.KEY_G, CATEGORY);
 
     @Override
     public void onInitializeClient() {

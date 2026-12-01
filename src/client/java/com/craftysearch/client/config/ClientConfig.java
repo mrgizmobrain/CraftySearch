@@ -7,6 +7,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonParseException;
 import com.google.gson.annotations.SerializedName;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.loader.api.FabricLoader;
 
 import java.io.IOException;
@@ -78,11 +79,11 @@ public final class ClientConfig {
         @SerializedName("right") RIGHT,
         @SerializedName("off") OFF;
 
-        /** The GLFW mouse button that stores, or -1 for off. */
+        /** The mouse button that stores, or -1 for off. InputConstants, as its numbers changed with SDL in 26.3. */
         public int button() {
             return switch (this) {
-                case LEFT -> 0;
-                case RIGHT -> 1;
+                case LEFT -> InputConstants.MOUSE_BUTTON_LEFT;
+                case RIGHT -> InputConstants.MOUSE_BUTTON_RIGHT;
                 case OFF -> -1;
             };
         }

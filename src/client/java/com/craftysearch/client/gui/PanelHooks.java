@@ -8,6 +8,7 @@ import com.craftysearch.client.config.ClientConfig;
 import com.craftysearch.client.mixin.AbstractContainerScreenAccessor;
 import com.craftysearch.client.mixin.AbstractRecipeBookScreenInvoker;
 import com.craftysearch.storage.ItemKey;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
@@ -27,7 +28,6 @@ import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -180,11 +180,11 @@ public final class PanelHooks {
                     && !panel.isOverScrollbar(event.x(), event.y())) {
                 ItemKey tile = panel.tileAt(event.x(), event.y());
                 // A right-click set to open a container can't open one while holding something: it stores one, as anywhere.
-                boolean opens = event.button() == GLFW.GLFW_MOUSE_BUTTON_RIGHT
+                boolean opens = event.button() == InputConstants.MOUSE_BUTTON_RIGHT
                         && StorageGridWidget.rightClickAction(event.hasShiftDown()) == ClientConfig.TileClick.OPEN;
                 if (tile == null || !tile.matchesTile(held) || opens) {
                     InteractionHold.clicked();
-                    StorageActions.putAwayCursor(mc, event.button() == GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+                    StorageActions.putAwayCursor(mc, event.button() == InputConstants.MOUSE_BUTTON_RIGHT);
                     return false;
                 }
             }
