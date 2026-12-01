@@ -32,8 +32,8 @@ public class CraftySearchClient implements ClientModInitializer {
     private static final KeyMapping.Category CATEGORY =
             KeyMapping.Category.register(Identifier.fromNamespaceAndPath(CraftySearch.MOD_ID, "main"));
 
-    public static final KeyMapping OPEN_STORAGE = new KeyMapping(
-            "key.craftysearch.open_storage", InputConstants.Type.KEYSYM, InputConstants.KEY_G, CATEGORY);
+    /** A keyboard key by default: the type's name changed in 26.3 (KEYSYM to KEYBOARD), so it's left out. */
+    public static final KeyMapping OPEN_STORAGE = new KeyMapping("key.craftysearch.open_storage", InputConstants.KEY_G, CATEGORY);
 
     @Override
     public void onInitializeClient() {
