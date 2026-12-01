@@ -79,11 +79,27 @@ public final class ClientConfig {
         @SerializedName("right") RIGHT,
         @SerializedName("off") OFF;
 
-        /** The mouse button that stores, or -1 for off. InputConstants, as its numbers changed with SDL in 26.3. */
-        public int button() {
+        /**
+         * The mouse button that stores, as a mouse event numbers it, or -1 for off. By
+         * InputConstants: the numbers changed with SDL in 26.3 (right was 1, now 3).
+         */
+        public int mouseButton() {
             return switch (this) {
                 case LEFT -> InputConstants.MOUSE_BUTTON_LEFT;
                 case RIGHT -> InputConstants.MOUSE_BUTTON_RIGHT;
+                case OFF -> -1;
+            };
+        }
+
+        /**
+         * The same button as a container click numbers it (0 left, 1 right; the protocol's), or -1
+         * for off. That's what {@code slotClicked} gets: in 26.3 vanilla converts the SDL button
+         * to it. Before 26.3 the two numberings happened to be the same.
+         */
+        public int clickButton() {
+            return switch (this) {
+                case LEFT -> 0;
+                case RIGHT -> 1;
                 case OFF -> -1;
             };
         }

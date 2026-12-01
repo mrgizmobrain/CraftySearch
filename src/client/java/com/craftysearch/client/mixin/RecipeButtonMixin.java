@@ -29,9 +29,11 @@ abstract class RecipeButtonMixin {
     @Unique private static final int OUT_OF_REACH_TINT = 0x70FFA000;
     @Unique private static final int INTERMEDIATES_TINT = 0x604090FF;
 
-    // Between the background sprite and the result item, inside the same pose as the sprite.
+    // Between the background sprite and the result item, inside the same pose as the sprite. The
+    // call is named without its arguments: RenderPipeline moved package in 26.3 (blaze3d to
+    // renderpearl), and it's the method's only blitSprite either way.
     @Inject(method = "extractWidgetRenderState", at = @At(value = "INVOKE", shift = At.Shift.AFTER,
-            target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIII)V"))
+            target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite"))
     private void craftysearch$tint(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
         RecipeButton self = (RecipeButton) (Object) this;
         // Out of reach wins: the click wouldn't work from here either way.

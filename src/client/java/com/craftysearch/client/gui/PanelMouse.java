@@ -60,7 +60,7 @@ final class PanelMouse {
             }
             return;
         }
-        if (screen == null || event.button() != config.putAway.shiftClick.button()) return;
+        if (screen == null || event.button() != config.putAway.shiftClick.mouseButton()) return;
         if (!BackgroundJobs.heldItem(screen.getMenu()).isEmpty()) return;
         // A pressed stack is stored by the screen's quick-move right after this, which records it.
         // The drag may also start on an empty slot or beside the slots and store what it passes over
