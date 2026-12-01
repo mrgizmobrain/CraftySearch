@@ -218,7 +218,7 @@ public final class PanelHooks {
         if (input != ContainerInput.QUICK_MOVE || slot == null || !(slot.container instanceof Inventory)) return false;
         Attached attached = ATTACHED.get(screen);
         if (attached == null || !attached.panel.isVisible() || !StorageActions.canMoveItems()) return false;
-        int wanted = ClientConfig.get().putAway.shiftClick.button();
+        int wanted = ClientConfig.get().putAway.shiftClick.clickButton();
         if (wanted < 0 || button != wanted) return false;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || !((AbstractContainerScreen<?>) screen).getMenu().getCarried().isEmpty()) return false;
@@ -263,7 +263,7 @@ public final class PanelHooks {
     public static boolean queuesPutAway(Screen screen, MouseButtonEvent event) {
         Attached attached = ATTACHED.get(screen);
         if (attached == null || !attached.panel.isVisible() || !event.hasShiftDown() || !StorageActions.canMoveItems()) return false;
-        if (event.button() != ClientConfig.get().putAway.shiftClick.button()) return false;
+        if (event.button() != ClientConfig.get().putAway.shiftClick.mouseButton()) return false;
         Slot slot = ((AbstractContainerScreenAccessor) screen).craftysearch$slotAt(event.x(), event.y());
         if (slot == null || !(slot.container instanceof Inventory)) return false;
         int index = slot.getContainerSlot();
