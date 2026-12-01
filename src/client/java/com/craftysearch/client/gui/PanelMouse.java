@@ -7,6 +7,7 @@ import com.craftysearch.client.config.ClientConfig;
 import com.craftysearch.client.mixin.AbstractContainerScreenAccessor;
 import com.craftysearch.client.storage.StorageIndex.ItemTotal;
 import com.craftysearch.storage.ItemKey;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -14,7 +15,6 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.HashSet;
 import java.util.Objects;
@@ -54,7 +54,7 @@ final class PanelMouse {
         if (!config.mouse.shiftDrag || !event.hasShiftDown() || !panel.isVisible() || !StorageActions.canMoveItems()) return;
         if (panel.isMouseOver(event.x(), event.y())) {
             ItemTotal total = panel.totalAt(event.x(), event.y());
-            if (event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT && total != null) {
+            if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && total != null) {
                 drag = Drag.TILES;
                 DONE.add(total.key());
             }

@@ -10,6 +10,7 @@ import com.craftysearch.client.storage.SearchFilter;
 import com.craftysearch.client.storage.StorageIndex;
 import com.craftysearch.client.storage.StorageIndex.ItemTotal;
 import com.craftysearch.storage.ItemKey;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -26,7 +27,6 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -387,10 +387,15 @@ final class StorageGridWidget extends AbstractWidget {
                 .withStyle(ChatFormatting.DARK_GRAY);
     }
 
-    /** Left, right and middle clicks all do something here. */
+    /**
+     * Left, right and middle clicks all do something here. Named, not "up to middle": the
+     * buttons' numbers changed order with SDL in 26.3 (right was 1, now 3).
+     */
     @Override
     protected boolean isValidClickButton(MouseButtonInfo info) {
-        return info.button() <= GLFW.GLFW_MOUSE_BUTTON_MIDDLE;
+        int button = info.button();
+        return button == InputConstants.MOUSE_BUTTON_LEFT || button == InputConstants.MOUSE_BUTTON_RIGHT
+                || button == InputConstants.MOUSE_BUTTON_MIDDLE;
     }
 
     /**
@@ -408,12 +413,12 @@ final class StorageGridWidget extends AbstractWidget {
         ItemTotal total = shown.get(index);
         Minecraft mc = Minecraft.getInstance();
         InteractionHold.clicked();
-        if (event.button() == GLFW.GLFW_MOUSE_BUTTON_MIDDLE || event.hasAltDown()) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_MIDDLE || event.hasAltDown()) {
             StorageActions.locate(mc, total);
             return;
         }
         boolean shift = event.hasShiftDown();
-        if (event.button() != GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
+        if (event.button() != InputConstants.MOUSE_BUTTON_RIGHT) {
             if (StorageActions.canMoveItems()) StorageActions.take(mc, total, StorageActions.TakeMode.STACK, hasCursor && !shift);
             else StorageActions.locate(mc, total);
             return;
