@@ -31,7 +31,7 @@ public final class ConfigScreen extends SettingsScreen {
         add(toggle("craft_intermediates", c.craftIntermediates, v -> c.craftIntermediates = v));
         add(toggle("remember_search", c.rememberSearch, v -> c.rememberSearch = v));
         add(choice("markers", ClientConfig.Markers.values(), c.highlightMarkers, v -> c.highlightMarkers = v));
-        add(toggle("keep_one", c.keepOne, v -> c.keepOne = v));
+        add(choice("keep_one", ClientConfig.LeaveOne.values(), c.leaveOne, v -> c.leaveOne = v));
         add(toggle("only_takeable", c.onlyTakeable, v -> c.onlyTakeable = v));
 
         // More settings on their own pages, so every row fits at large GUI scales.

@@ -18,8 +18,9 @@ public final class ModPayloads {
      * 7: the "Leave one" flag on take and craft requests. 8: locked inventory slots on take and craft requests.
      * 9: several slots in one put-away request. 10: several items in one take request.
      * 11: opening a container from the panel; take all, throw, and more than a stack per take.
+     * 12: "Leave one" per slot, and how many slots each item fills in storage updates.
      */
-    public static final int PROTOCOL_VERSION = 11;
+    public static final int PROTOCOL_VERSION = 12;
 
     private ModPayloads() {
     }

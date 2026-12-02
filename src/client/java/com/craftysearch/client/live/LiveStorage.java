@@ -58,11 +58,14 @@ public final class LiveStorage {
         for (StorageUpdatePayload.Container container : update.changed()) {
             if (container.kind() < 0 || container.kind() >= kinds.length) continue;
             Object2IntMap<ItemKey> counts = new Object2IntOpenHashMap<>();
+            Object2IntMap<ItemKey> slots = new Object2IntOpenHashMap<>();
             for (StorageUpdatePayload.ItemCount item : container.items()) {
-                counts.mergeInt(ItemKey.exact(item.stack()), item.count(), Integer::sum);
+                ItemKey key = ItemKey.exact(item.stack());
+                counts.mergeInt(key, item.count(), Integer::sum);
+                slots.mergeInt(key, item.slots(), Integer::sum);
             }
             MemoryEntry entry = new MemoryEntry(container.pos(), container.other().orElse(null),
-                    container.key().entity(), kinds[container.kind()], now, counts);
+                    container.key().entity(), kinds[container.kind()], now, counts, slots, false);
             entries.put(entry.key(), entry);
         }
         version++;

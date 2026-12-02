@@ -25,7 +25,8 @@ final class KeptSlots {
         this.kept = kept;
     }
 
-    static KeptSlots of(List<Found> found, boolean keepOne) {
+    /** {@code perSlot}: every slot with a stackable item keeps one ("Each slot"), not one slot per item. */
+    static KeptSlots of(List<Found> found, boolean keepOne, boolean perSlot) {
         if (!keepOne) return NONE;
         Map<Container, boolean[]> kept = new IdentityHashMap<>();
         for (Found f : found) {
@@ -34,7 +35,7 @@ final class KeptSlots {
             for (Container half : f.halves()) {
                 for (int i = 0; i < half.getContainerSize(); i++) items.add(half.getItem(i));
             }
-            boolean[] all = KeepOne.keptSlots(items);
+            boolean[] all = KeepOne.keptSlots(items, perSlot);
             int start = 0;
             for (Container half : f.halves()) {
                 kept.put(half, Arrays.copyOfRange(all, start, start + half.getContainerSize()));

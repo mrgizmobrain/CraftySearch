@@ -414,7 +414,7 @@ public final class StorageActions {
     public static boolean onlyInBoxes(ItemTotal total) {
         if (total.inBoxes() <= 0) return false;
         if (total.inStorage() <= 0) return true;
-        if (!ClientConfig.get().keepOne) return false;
+        if (!ClientConfig.get().leaveOne.on()) return false;
         for (MemoryEntry entry : total.sources()) {
             for (ItemKey key : entry.takeableCounts().keySet()) {
                 if (total.key().matchesTile(key.stack())) return false;
@@ -442,7 +442,8 @@ public final class StorageActions {
     }
 
     private static int keepOneFlag() {
-        return ClientConfig.get().keepOne ? TakePayload.KEEP_ONE : 0;
+        ClientConfig.LeaveOne mode = ClientConfig.get().leaveOne;
+        return (mode.on() ? TakePayload.KEEP_ONE : 0) | (mode.perSlot() ? TakePayload.PER_SLOT : 0);
     }
 
     /** A queued counted take; more notches on the same target in a row add to it. */
@@ -499,11 +500,12 @@ public final class StorageActions {
             player.sendOverlayMessage(Component.translatable("craftysearch.storage.out_of_reach", total.display().getHoverName()));
             return null;
         }
-        // With "Leave one" on, a container down to its kept one isn't worth opening.
+        // With "Leave one" on, a container down to its kept ones isn't worth opening.
         List<MemoryEntry> withSome = inReach.stream().filter(e -> e.takeableCounts().keySet().stream()
                 .anyMatch(key -> tile.matchesTile(key.stack()))).toList();
         if (withSome.isEmpty()) {
-            player.sendOverlayMessage(Component.translatable("craftysearch.storage.kept_one"));
+            player.sendOverlayMessage(Component.translatable(ClientConfig.get().leaveOne.perSlot()
+                    ? "craftysearch.storage.kept_one_slot" : "craftysearch.storage.kept_one"));
             return null;
         }
         return withSome;

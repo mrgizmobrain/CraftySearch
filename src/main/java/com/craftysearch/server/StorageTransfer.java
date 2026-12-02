@@ -78,7 +78,7 @@ public final class StorageTransfer {
         StorageSync.changedBy(player);
 
         List<Found> found = nearestFirst(player, request.radius(), ContainerKind.fromMask(request.kindsMask()));
-        KeptSlots kept = KeptSlots.of(found, request.has(TakePayload.KEEP_ONE));
+        KeptSlots kept = KeptSlots.of(found, request.has(TakePayload.KEEP_ONE), request.has(TakePayload.PER_SLOT));
         String problem = null;
         for (ItemStack item : request.items()) {
             if (item.isEmpty()) continue;
@@ -115,7 +115,7 @@ public final class StorageTransfer {
         }
         if (template == null) {
             // With "Leave one" on, all that's left may be the one each container keeps.
-            return anyMatch ? "kept_one" : "gone";
+            return !anyMatch ? "gone" : request.has(TakePayload.PER_SLOT) ? "kept_one_slot" : "kept_one";
         }
         int total = 0;
         for (Found f : found) {

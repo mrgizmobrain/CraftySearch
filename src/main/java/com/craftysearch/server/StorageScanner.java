@@ -168,10 +168,11 @@ public final class StorageScanner {
         return hash;
     }
 
-    /** Each distinct stack (item plus components) with its total count. */
+    /** Each distinct stack (item plus components) with its total count and the slots it fills. */
     public static List<ItemCount> contents(Found found) {
         List<ItemStack> types = new ArrayList<>();
         List<Integer> counts = new ArrayList<>();
+        List<Integer> slots = new ArrayList<>();
         for (Container container : found.halves()) {
             for (int i = 0; i < container.getContainerSize(); i++) {
                 ItemStack stack = container.getItem(i);
@@ -180,13 +181,15 @@ public final class StorageScanner {
                 if (index < 0) {
                     types.add(stack.copyWithCount(1));
                     counts.add(stack.getCount());
+                    slots.add(1);
                 } else {
                     counts.set(index, counts.get(index) + stack.getCount());
+                    slots.set(index, slots.get(index) + 1);
                 }
             }
         }
         List<ItemCount> result = new ArrayList<>(types.size());
-        for (int i = 0; i < types.size(); i++) result.add(new ItemCount(types.get(i), counts.get(i)));
+        for (int i = 0; i < types.size(); i++) result.add(new ItemCount(types.get(i), counts.get(i), slots.get(i)));
         return result;
     }
 

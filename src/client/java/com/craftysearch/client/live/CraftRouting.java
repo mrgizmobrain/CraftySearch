@@ -40,7 +40,8 @@ public final class CraftRouting {
         if (config.ingredientSourceOrder == ClientConfig.IngredientSourceOrder.NEAREST_FIRST) {
             flags |= CraftRequestPayload.NEAREST_FIRST;
         }
-        if (config.keepOne) flags |= CraftRequestPayload.KEEP_ONE;
+        if (config.leaveOne.on()) flags |= CraftRequestPayload.KEEP_ONE;
+        if (config.leaveOne.perSlot()) flags |= CraftRequestPayload.PER_SLOT;
         // Paced like takes: the server handles one craft request per player per tick and drops a second.
         ServerOutbox.send(new CraftRequestPayload(containerId, recipe, flags, ServerMode.radius(), config.kindsMask(),
                 intermediates(mc, crafting, recipe, useMaxItems), IpnLockedSlots.mask()));

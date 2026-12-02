@@ -113,7 +113,7 @@ public final class ContainerMemory {
     }
 
     public void record(ResourceKey<Level> dimension, BlockPos pos, @Nullable BlockPos other,
-                       ContainerKind kind, Object2IntMap<ItemKey> counts) {
+                       ContainerKind kind, Object2IntMap<ItemKey> counts, Object2IntMap<ItemKey> slots) {
         Dimension dim = dimension(dimension);
         if (dim == null) return;
         BlockPos first = other != null && other.compareTo(pos) < 0 ? other : pos;
@@ -121,19 +121,19 @@ public final class ContainerMemory {
         MemoryEntry before = dim.entries.get(ContainerKey.ofBlock(first));
         dim.removeAt(pos);
         if (other != null) dim.removeAt(other);
-        MemoryEntry entry = new MemoryEntry(first, second, null, kind, System.currentTimeMillis(), counts);
+        MemoryEntry entry = new MemoryEntry(first, second, null, kind, System.currentTimeMillis(), counts, slots, false);
         dim.put(entry);
         changed(dim, before, entry);
     }
 
     /** A chest minecart or boat, keyed by its UUID; {@code pos} is the block it's in now. */
     public void recordEntity(ResourceKey<Level> dimension, UUID entity, BlockPos pos,
-                             ContainerKind kind, Object2IntMap<ItemKey> counts) {
+                             ContainerKind kind, Object2IntMap<ItemKey> counts, Object2IntMap<ItemKey> slots) {
         Dimension dim = dimension(dimension);
         if (dim == null) return;
         dim.missing.remove(entity);
         MemoryEntry before = dim.entries.get(ContainerKey.ofEntity(entity));
-        MemoryEntry entry = new MemoryEntry(pos.immutable(), null, entity, kind, System.currentTimeMillis(), counts);
+        MemoryEntry entry = new MemoryEntry(pos.immutable(), null, entity, kind, System.currentTimeMillis(), counts, slots, false);
         dim.put(entry);
         changed(dim, before, entry);
     }
@@ -230,7 +230,8 @@ public final class ContainerMemory {
     private void changed(Dimension dim, @Nullable MemoryEntry before, MemoryEntry after) {
         // A container marked as used by someone else is read again now, so its mark goes: that shows too.
         boolean same = before != null && !before.suspect() && before.kind() == after.kind()
-                && Objects.equals(before.other(), after.other()) && before.counts().equals(after.counts());
+                && Objects.equals(before.other(), after.other()) && before.counts().equals(after.counts())
+                && Objects.equals(before.recordedSlots(), after.recordedSlots());
         if (same) dim.dirty = true;
         else changed(dim);
     }
@@ -323,6 +324,7 @@ public final class ContainerMemory {
      * v2: {@code "items": [{"stack": <vanilla item JSON, components included>, "count": n}, ...]}.
      * v3: a cart or boat has {@code "entity": "<uuid>"}, and {@code "pos"} is where it was last seen.
      * {@code "suspect": true} (Nov 10, optional): someone else has used it since.
+     * {@code "slots": n} on an item (Dec 1, optional): how many slots it fills, for "Leave one" per slot.
      */
     private static JsonObject writeEntry(MemoryEntry entry, RegistryOps<JsonElement> ops) {
         JsonObject json = new JsonObject();
@@ -332,6 +334,7 @@ public final class ContainerMemory {
         json.addProperty("kind", entry.kind().id());
         json.addProperty("seen", entry.lastSeenMillis());
         if (entry.suspect()) json.addProperty("suspect", true);
+        Object2IntMap<ItemKey> slots = entry.recordedSlots();
         JsonArray items = new JsonArray();
         for (Object2IntMap.Entry<ItemKey> e : entry.counts().object2IntEntrySet()) {
             ItemStack.CODEC.encodeStart(ops, e.getKey().stack())
@@ -340,6 +343,7 @@ public final class ContainerMemory {
                         JsonObject item = new JsonObject();
                         item.add("stack", stack);
                         item.addProperty("count", e.getIntValue());
+                        if (slots != null) item.addProperty("slots", slots.getInt(e.getKey()));
                         items.add(item);
                     });
         }
@@ -351,6 +355,8 @@ public final class ContainerMemory {
         ContainerKind kind = ContainerKind.byId(json.get("kind").getAsString());
         if (kind == null) return null;
         Object2IntMap<ItemKey> counts = new Object2IntOpenHashMap<>();
+        // Older files have no slot counts.
+        Object2IntMap<ItemKey> slots = new Object2IntOpenHashMap<>();
         JsonElement items = json.get("items");
         if (items.isJsonArray()) {
             for (JsonElement element : items.getAsJsonArray()) {
@@ -359,7 +365,11 @@ public final class ContainerMemory {
                 // removed data pack) no longer decodes. Unknown items are dropped.
                 ItemStack.CODEC.parse(ops, item.get("stack"))
                         .resultOrPartial(error -> CraftySearch.LOGGER.debug("Could not load item: {}", error))
-                        .ifPresent(stack -> counts.mergeInt(ItemKey.exact(stack), item.get("count").getAsInt(), Integer::sum));
+                        .ifPresent(stack -> {
+                            ItemKey key = ItemKey.exact(stack);
+                            counts.mergeInt(key, item.get("count").getAsInt(), Integer::sum);
+                            if (item.has("slots")) slots.mergeInt(key, item.get("slots").getAsInt(), Integer::sum);
+                        });
             }
         } else {
             // v1 stored plain item IDs and counts.
@@ -374,7 +384,9 @@ public final class ContainerMemory {
         UUID entity = json.has("entity") ? UUID.fromString(json.get("entity").getAsString()) : null;
         if ((entity != null) != kind.isEntity()) return null;
         boolean suspect = json.has("suspect") && json.get("suspect").getAsBoolean();
-        return new MemoryEntry(readPos(json.getAsJsonArray("pos")), other, entity, kind, json.get("seen").getAsLong(), counts, suspect);
+        return new MemoryEntry(readPos(json.getAsJsonArray("pos")), other, entity, kind, json.get("seen").getAsLong(), counts,
+                // Every item or none: a file written by this version has them all.
+                slots.size() == counts.size() ? slots : null, suspect);
     }
 
     private static JsonArray writePos(BlockPos pos) {

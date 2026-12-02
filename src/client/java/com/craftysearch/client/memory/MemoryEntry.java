@@ -6,6 +6,7 @@ import com.craftysearch.storage.ContainerKind;
 import com.craftysearch.storage.ItemKey;
 import com.craftysearch.storage.KeepOne;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
+import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
@@ -31,22 +32,30 @@ public final class MemoryEntry {
     private final long lastSeenMillis;
     private final Object2IntMap<ItemKey> counts;
     private final boolean suspect;
-    /** {@link #takeableCounts} with "Leave one" on, worked out on first use. */
+    /**
+     * How many slots each item fills, for "Leave one" per slot (Dec 1). Null when it isn't known
+     * (a memory saved before then): then it's guessed from the count, as full stacks.
+     */
+    private final @Nullable Object2IntMap<ItemKey> slots;
+    /** {@link #takeableCounts} with "Leave one" on, worked out on first use, and the mode it was for. */
     private @Nullable Object2IntMap<ItemKey> takeable;
+    private ClientConfig.@Nullable LeaveOne takeableMode;
 
     public MemoryEntry(BlockPos pos, @Nullable BlockPos other, @Nullable UUID entity, ContainerKind kind,
                        long lastSeenMillis, Object2IntMap<ItemKey> counts) {
-        this(pos, other, entity, kind, lastSeenMillis, counts, false);
+        this(pos, other, entity, kind, lastSeenMillis, counts, null, false);
     }
 
     public MemoryEntry(BlockPos pos, @Nullable BlockPos other, @Nullable UUID entity, ContainerKind kind,
-                       long lastSeenMillis, Object2IntMap<ItemKey> counts, boolean suspect) {
+                       long lastSeenMillis, Object2IntMap<ItemKey> counts, @Nullable Object2IntMap<ItemKey> slots,
+                       boolean suspect) {
         this.pos = pos;
         this.other = other;
         this.entity = entity;
         this.kind = kind;
         this.lastSeenMillis = lastSeenMillis;
         this.counts = counts;
+        this.slots = slots;
         this.suspect = suspect;
     }
 
@@ -92,13 +101,30 @@ public final class MemoryEntry {
      * plan ask for it, for every container.
      */
     public Object2IntMap<ItemKey> takeableCounts() {
-        if (!ClientConfig.get().keepOne) return counts;
+        ClientConfig.LeaveOne mode = ClientConfig.get().leaveOne;
+        if (mode == ClientConfig.LeaveOne.OFF) return counts;
         Object2IntMap<ItemKey> result = takeable;
-        if (result == null) {
-            result = KeepOne.takeable(counts);
+        if (result == null || takeableMode != mode) {
+            result = mode == ClientConfig.LeaveOne.EACH_SLOT ? KeepOne.takeablePerSlot(counts, slots()) : KeepOne.takeable(counts);
             takeable = result;
+            takeableMode = mode;
         }
         return result;
+    }
+
+    /** How many slots each item fills; guessed as full stacks when it wasn't recorded. */
+    public Object2IntMap<ItemKey> slots() {
+        if (slots != null) return slots;
+        Object2IntMap<ItemKey> guess = new Object2IntOpenHashMap<>(counts.size());
+        for (Object2IntMap.Entry<ItemKey> e : counts.object2IntEntrySet()) {
+            guess.put(e.getKey(), KeepOne.estimatedSlots(e.getKey().stack(), e.getIntValue()));
+        }
+        return guess;
+    }
+
+    /** The slot counts as recorded, null if they weren't. */
+    public @Nullable Object2IntMap<ItemKey> recordedSlots() {
+        return slots;
     }
 
     /** True if {@code key} names this container: the same cart, or either half of this chest. */
@@ -143,18 +169,19 @@ public final class MemoryEntry {
     }
 
     public MemoryEntry withPos(BlockPos newPos) {
-        return new MemoryEntry(newPos, other, entity, kind, lastSeenMillis, counts, suspect);
+        return new MemoryEntry(newPos, other, entity, kind, lastSeenMillis, counts, slots, suspect);
     }
 
     /** The same contents, marked as possibly changed by someone else. */
     public MemoryEntry asSuspect() {
-        return suspect ? this : new MemoryEntry(pos, other, entity, kind, lastSeenMillis, counts, true);
+        return suspect ? this : new MemoryEntry(pos, other, entity, kind, lastSeenMillis, counts, slots, true);
     }
 
     @Override
     public boolean equals(Object o) {
         return o instanceof MemoryEntry e && lastSeenMillis == e.lastSeenMillis && suspect == e.suspect && kind == e.kind
-                && pos.equals(e.pos) && Objects.equals(other, e.other) && Objects.equals(entity, e.entity) && counts.equals(e.counts);
+                && pos.equals(e.pos) && Objects.equals(other, e.other) && Objects.equals(entity, e.entity) && counts.equals(e.counts)
+                && Objects.equals(slots, e.slots);
     }
 
     @Override

@@ -96,7 +96,7 @@ public final class StorageCrafting {
         // Leftovers only go where put-away would put them: not hoppers, hopper minecarts or dispensers.
         List<Container> stores = found.stream().filter(f -> f.kind().acceptsPutAway()).flatMap(f -> f.halves().stream()).toList();
         boolean nearestFirst = request.has(CraftRequestPayload.NEAREST_FIRST);
-        KeptSlots kept = KeptSlots.of(found, request.has(CraftRequestPayload.KEEP_ONE));
+        KeptSlots kept = KeptSlots.of(found, request.has(CraftRequestPayload.KEEP_ONE), request.has(CraftRequestPayload.PER_SLOT));
         // Pulled ingredients and leftovers keep out of the client's locked slots.
         long locked = request.lockedSlots();
 

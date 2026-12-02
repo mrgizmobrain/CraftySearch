@@ -9,6 +9,7 @@ import com.google.gson.JsonParseException;
 import com.google.gson.annotations.SerializedName;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.loader.api.FabricLoader;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -53,8 +54,13 @@ public final class ClientConfig {
     public boolean rememberSearch = true;
     /** On-screen markers over highlighted containers; shader packs hide the outlines behind walls. */
     public Markers highlightMarkers = Markers.WITH_SHADERS;
-    /** Taking and crafting leave one of each stackable item in every container ({@link com.craftysearch.storage.KeepOne}). */
-    public boolean keepOne = false;
+    /**
+     * Taking and crafting leave one of each stackable item in every container, or in every slot
+     * holding it ({@link com.craftysearch.storage.KeepOne}).
+     */
+    public LeaveOne leaveOne = LeaveOne.OFF;
+    /** "Leave one" before it had a choice of where (until Dec 1); read once into {@link #leaveOne}, then dropped. */
+    private @Nullable Boolean keepOne;
     /** Items inside shulker boxes count in the panel and are highlighted; they're never taken out (Nov 8). */
     public boolean shulkerContents = true;
     /**
@@ -129,6 +135,22 @@ public final class ClientConfig {
         @SerializedName("show_where") SHOW_WHERE,
         /** As much as fits in the inventory, not just a stack. */
         @SerializedName("take_all") TAKE_ALL
+    }
+
+    public enum LeaveOne {
+        @SerializedName("off") OFF,
+        /** One of each item in every container, from one slot. */
+        @SerializedName("each_container") EACH_CONTAINER,
+        /** One in every slot that holds a stackable item. */
+        @SerializedName("each_slot") EACH_SLOT;
+
+        public boolean on() {
+            return this != OFF;
+        }
+
+        public boolean perSlot() {
+            return this == EACH_SLOT;
+        }
     }
 
     public enum Markers {
@@ -324,6 +346,13 @@ public final class ClientConfig {
             }
             configVersion = 2;
         }
+        if (configVersion < 3) {
+            // "Leave one" was on or off; on meant one per container.
+            if (Boolean.TRUE.equals(keepOne)) leaveOne = LeaveOne.EACH_CONTAINER;
+            configVersion = 3;
+        }
+        keepOne = null;
+        if (leaveOne == null) leaveOne = LeaveOne.OFF;
         if (highlightMarkers == null) highlightMarkers = Markers.WITH_SHADERS;
     }
 }
