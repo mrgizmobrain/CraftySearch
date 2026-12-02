@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- "Leave one" can keep one in every slot holding the item ("Each slot"), besides one per container ("Each container").
+- In singleplayer, the search radius can go up to 128; the server's `maxRadius` still applies to LAN guests and on servers.
+
 ## 1.0.0
 
 First release, for Minecraft 26.2 (Fabric).
