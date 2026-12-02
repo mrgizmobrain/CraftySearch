@@ -4,6 +4,7 @@ Fabric mod for Minecraft 26.2. The full design is in `SPEC.md`. Read it before m
 
 ## Toolchain and checks
 
+- Several Minecraft versions: follow `docs/releasing.md` (branches, merging forward, testing each version, releases). `main` is the oldest supported version; newer ones are `mc/<version>` worktrees; changes go on `main` first and are merged forward. Add a line under "Unreleased" in `CHANGELOG.md` for every user-visible change.
 - Java 25, Gradle 9.5.1, Loom `net.fabricmc.fabric-loom` (non-remapping, Mojang names, no mappings line, use `implementation`, not `modImplementation`).
 - The JDK on PATH is 21. Run Gradle with JDK 25: `$env:JAVA_HOME="$env:USERPROFILE\.jdks\ms-25.0.4.1"; .\gradlew.bat build`.
 - Git is at `C:\Program Files\Git\cmd\git.exe` (installed Nov 9; a shell opened before that doesn't have it on PATH). `run/` and `.idea/` are ignored.
