@@ -3,6 +3,7 @@
 ## Unreleased
 
 - "Leave one" can keep one in every slot holding the item ("Each slot"), besides one per container ("Each container").
+- Right-clicking a recipe in the recipe book previews it: its ingredients show as the red ghost in the grid, without crafting. For a recipe with variants, right-click one in the variant list.
 - In singleplayer, the search radius can go up to 128; the server's `maxRadius` still applies to LAN guests and on servers.
 
 ## 1.0.0
