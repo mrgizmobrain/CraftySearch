@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonParseException;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.server.level.ServerPlayer;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -22,7 +23,13 @@ public final class ServerConfig {
 
     /** When false, clients see a server without the mod and fall back to client-only mode. */
     public boolean enabled = true;
-    /** Caps the radius any client can request, for live data and for crafting. */
+    /** The largest radius a client can ask for. */
+    public static final int RADIUS_LIMIT = 128;
+
+    /**
+     * Caps the radius any client can request, for live data and for crafting. Not the owner of a
+     * singleplayer world, who gets up to {@link #RADIUS_LIMIT} (Dec 1): it's their own computer.
+     */
     public int maxRadius = 32;
     public boolean allowCrafting = true;
     /** Taking from and putting away into storage from the panel, without opening containers. */
@@ -45,6 +52,11 @@ public final class ServerConfig {
         return instance;
     }
 
+    /** The radius cap for {@code player}: none below {@link #RADIUS_LIMIT} for the singleplayer world's owner (LAN guests keep the cap). */
+    public int maxRadius(ServerPlayer player) {
+        return player.level().getServer().isSingleplayerOwner(player.nameAndId()) ? RADIUS_LIMIT : maxRadius;
+    }
+
     public static void load() {
         if (Files.exists(FILE)) {
             try (Reader reader = Files.newBufferedReader(FILE)) {
@@ -54,7 +66,7 @@ public final class ServerConfig {
                 CraftySearch.LOGGER.warn("Could not read {}, using defaults", FILE, e);
             }
         }
-        instance.maxRadius = Math.clamp(instance.maxRadius, 0, 128);
+        instance.maxRadius = Math.clamp(instance.maxRadius, 0, RADIUS_LIMIT);
         try {
             Files.createDirectories(FILE.getParent());
             try (Writer writer = Files.newBufferedWriter(FILE)) {

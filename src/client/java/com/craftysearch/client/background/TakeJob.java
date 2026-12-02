@@ -323,7 +323,8 @@ final class TakeJob extends BackgroundJob {
 
     /** The slots that keep one with "Leave one" on; none otherwise. */
     static boolean[] keptSlots(List<Slot> slots) {
-        if (!ClientConfig.get().keepOne) return new boolean[slots.size()];
-        return KeepOne.keptSlots(slots.stream().map(Slot::getItem).toList());
+        ClientConfig.LeaveOne mode = ClientConfig.get().leaveOne;
+        if (!mode.on()) return new boolean[slots.size()];
+        return KeepOne.keptSlots(slots.stream().map(Slot::getItem).toList(), mode.perSlot());
     }
 }

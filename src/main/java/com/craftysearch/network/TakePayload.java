@@ -31,6 +31,8 @@ public record TakePayload(List<ItemStack> items, int flags, int radius, int kind
     public static final int KEEP_ONE = 8;
     public static final int ALL = 16;
     public static final int DROP = 32;
+    /** With {@link #KEEP_ONE}: every slot holding the item keeps one, not one per container (Dec 1). */
+    public static final int PER_SLOT = 64;
     public static final int NO_SLOT = -1;
     /** More than any panel shows in one shift-drag, and still a small packet. */
     public static final int MAX_ITEMS = 64;

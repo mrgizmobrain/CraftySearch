@@ -186,17 +186,21 @@ public final class ContainerRecorder {
         // snapshot would wipe what we remembered.
         if (menu.getStateId() == 0) return;
         Object2IntMap<ItemKey> counts = new Object2IntOpenHashMap<>();
+        Object2IntMap<ItemKey> slots = new Object2IntOpenHashMap<>();
         for (Slot slot : tracked.slots()) {
             ItemStack stack = slot.getItem();
-            if (!stack.isEmpty()) counts.mergeInt(ItemKey.exact(stack), stack.getCount(), Integer::sum);
+            if (stack.isEmpty()) continue;
+            ItemKey key = ItemKey.exact(stack);
+            counts.mergeInt(key, stack.getCount(), Integer::sum);
+            slots.mergeInt(key, 1, Integer::sum);
         }
         if (tracked.key().isEntity()) {
             // A cart can roll on while its screen is open.
             Entity entity = mc.level == null ? null : mc.level.getEntity(tracked.key().entity());
             BlockPos pos = entity != null ? entity.blockPosition() : tracked.pos();
-            ContainerMemory.get().recordEntity(tracked.dimension(), tracked.key().entity(), pos, tracked.kind(), counts);
+            ContainerMemory.get().recordEntity(tracked.dimension(), tracked.key().entity(), pos, tracked.kind(), counts, slots);
         } else {
-            ContainerMemory.get().record(tracked.dimension(), tracked.pos(), tracked.other(), tracked.kind(), counts);
+            ContainerMemory.get().record(tracked.dimension(), tracked.pos(), tracked.other(), tracked.kind(), counts, slots);
         }
     }
 }

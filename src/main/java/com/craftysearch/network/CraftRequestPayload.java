@@ -27,6 +27,8 @@ public record CraftRequestPayload(int containerId, RecipeDisplayId recipe, int f
     public static final int NEAREST_FIRST = 4;
     /** Each container keeps one of each stackable item ({@link com.craftysearch.storage.KeepOne}). */
     public static final int KEEP_ONE = 8;
+    /** With {@link #KEEP_ONE}: every slot holding the item keeps one, not one per container (Dec 1). */
+    public static final int PER_SLOT = 16;
     /** The most intermediate steps one request may carry. */
     public static final int MAX_STEPS = 12;
 

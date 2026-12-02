@@ -50,7 +50,7 @@ public final class RemoteOpen {
         if (!player.containerMenu.getCarried().isEmpty()) return;
         // The same checks as live data: in range, a kind the player searches, not claimed or locked.
         Found target = null;
-        for (Found f : StorageScanner.scan(player, StorageSync.clampRadius(request.radius()),
+        for (Found f : StorageScanner.scan(player, StorageSync.clampRadius(player, request.radius()),
                 ContainerKind.fromMask(request.kindsMask()))) {
             if (f.key().equals(request.key())) {
                 target = f;
@@ -63,7 +63,7 @@ public final class RemoteOpen {
         }
         List<Container> halves = target.halves();
         Container inner = halves.size() == 2 ? new CompoundContainer(halves.get(0), halves.get(1)) : halves.getFirst();
-        Remote remote = new Remote(inner, target, config.maxRadius + KEEP_OPEN_MARGIN);
+        Remote remote = new Remote(inner, target, config.maxRadius(player) + KEEP_OPEN_MARGIN);
         MenuKind kind = menuKind(target.kind(), inner.getContainerSize());
         if (kind == null) {
             message(player, "cannot_open");

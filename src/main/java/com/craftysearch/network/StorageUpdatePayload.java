@@ -20,11 +20,12 @@ public record StorageUpdatePayload(boolean reset, List<ContainerKey> removed, Li
         implements CustomPacketPayload {
     public static final Type<StorageUpdatePayload> TYPE = ModPayloads.type("storage_update");
 
-    /** One stack type and how many of it. The stack itself has a count of 1. */
-    public record ItemCount(ItemStack stack, int count) {
+    /** One stack type, how many of it, and how many slots it fills. The stack itself has a count of 1. */
+    public record ItemCount(ItemStack stack, int count, int slots) {
         static final StreamCodec<RegistryFriendlyByteBuf, ItemCount> CODEC = StreamCodec.composite(
                 ItemStack.STREAM_CODEC, ItemCount::stack,
                 ByteBufCodecs.VAR_INT, ItemCount::count,
+                ByteBufCodecs.VAR_INT, ItemCount::slots,
                 ItemCount::new);
     }
 
