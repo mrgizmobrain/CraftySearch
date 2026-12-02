@@ -48,7 +48,7 @@ Crafty Search is a Fabric mod for Minecraft 26.2. It lets you search, count and 
   2. **Not craftable:** not enough ingredients anywhere. Vanilla style.
   3. **Out of reach** (client-only mode only): enough ingredients are known in storage, but some are in chests beyond reach. Shown with a distinct tint and a tooltip.
 - The 2x2 inventory grid only offers recipes that fit in 2x2, which is vanilla behaviour.
-- **Right-click preview (Dec 2):** right-clicking a recipe shows its ingredients as vanilla's red ghost in the grid, without crafting or moving anything (client side only, both modes, every recipe book). A recipe with variants still opens vanilla's variant overlay on a right-click; right-clicking a variant there previews it, and the overlay stays open so variants can be compared. Left-click crafts as before.
+- **Right-click preview (Dec 2):** right-clicking a recipe shows its ingredients as vanilla's red ghost in the grid, without crafting (client side only, both modes, every recipe book). Like vanilla before a ghost, a crafting grid is first emptied into the inventory (shift-clicks; what doesn't fit stays), so the ghost doesn't sit on items (the user's choice); a furnace is left alone, so it keeps smelting. A recipe with variants still opens vanilla's variant overlay on a right-click; right-clicking a variant there previews it, and the overlay stays open so variants can be compared. Left-click crafts as before.
 
 ### 3.3 Crafting
 - Clicking a recipe crafts **one**. Shift-clicking crafts **as many as possible**, as in vanilla: one grid-full, capped by the ingredients' stack sizes.

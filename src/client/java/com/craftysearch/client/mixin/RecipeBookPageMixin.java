@@ -9,6 +9,10 @@ import net.minecraft.client.gui.screens.recipebook.RecipeBookPage;
 import net.minecraft.client.gui.screens.recipebook.RecipeButton;
 import net.minecraft.client.gui.screens.recipebook.RecipeCollection;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.inventory.AbstractCraftingMenu;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.crafting.display.RecipeDisplayEntry;
 import net.minecraft.world.item.crafting.display.RecipeDisplayId;
 import org.jspecify.annotations.Nullable;
@@ -77,10 +81,29 @@ abstract class RecipeBookPageMixin {
     private boolean craftysearch$showGhost(RecipeCollection collection, RecipeDisplayId recipe) {
         for (RecipeDisplayEntry entry : collection.getRecipes()) {
             if (entry.id().equals(recipe)) {
+                craftysearch$clearGrid();
                 parent.fillGhostRecipe(entry.display());
                 return true;
             }
         }
         return false;
+    }
+
+    /**
+     * Moves what's in the crafting grid to the inventory first, as vanilla does before it shows
+     * a ghost, so the ghost doesn't sit on top of items (the user's choice, Dec 2). What doesn't
+     * fit stays. A furnace is left alone: clearing it would stop it smelting.
+     */
+    @Unique
+    private void craftysearch$clearGrid() {
+        LocalPlayer player = minecraft.player;
+        if (player == null || minecraft.gameMode == null) return;
+        if (!(((RecipeBookComponentInvoker) parent).craftysearch$getMenu() instanceof AbstractCraftingMenu menu)) return;
+        if (player.containerMenu != menu) return;
+        for (Slot slot : menu.getInputGridSlots()) {
+            if (slot.hasItem()) {
+                minecraft.gameMode.handleContainerInput(menu.containerId, slot.index, 0, ContainerInput.QUICK_MOVE, player);
+            }
+        }
     }
 }
