@@ -58,14 +58,14 @@ public final class StorageSync {
     private StorageSync() {
     }
 
-    public static int clampRadius(int radius) {
-        return Math.clamp(radius, 0, ServerConfig.get().maxRadius);
+    public static int clampRadius(ServerPlayer player, int radius) {
+        return Math.clamp(radius, 0, ServerConfig.get().maxRadius(player));
     }
 
     /** A new subscription starts empty, so the next sync sends everything with {@code reset}. */
     public static void subscribe(ServerPlayer player, SubscribePayload payload) {
         SUBSCRIPTIONS.put(player.getUUID(),
-                new Subscription(clampRadius(payload.radius()), ContainerKind.fromMask(payload.kindsMask())));
+                new Subscription(clampRadius(player, payload.radius()), ContainerKind.fromMask(payload.kindsMask())));
     }
 
     public static void remove(ServerPlayer player) {

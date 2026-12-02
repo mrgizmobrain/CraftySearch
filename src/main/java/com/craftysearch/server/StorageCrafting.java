@@ -88,7 +88,7 @@ public final class StorageCrafting {
         if (request.steps().size() > CraftRequestPayload.MAX_STEPS) return;
         StorageSync.changedBy(player);
 
-        List<Found> found = StorageScanner.scan(player, StorageSync.clampRadius(request.radius()),
+        List<Found> found = StorageScanner.scan(player, StorageSync.clampRadius(player, request.radius()),
                 ContainerKind.fromMask(request.kindsMask()));
         Vec3 eye = player.getEyePosition();
         found.sort(Comparator.comparingDouble(f -> f.distanceSqr(eye)));

@@ -25,7 +25,7 @@ public final class ServerHooks {
             ServerConfig config = ServerConfig.get();
             if (config.enabled && ServerPlayNetworking.canSend(handler.player, HelloPayload.TYPE)) {
                 ServerPlayNetworking.send(handler.player,
-                        new HelloPayload(ModPayloads.PROTOCOL_VERSION, config.maxRadius, config.allowCrafting,
+                        new HelloPayload(ModPayloads.PROTOCOL_VERSION, config.maxRadius(handler.player), config.allowCrafting,
                                 config.allowTakeAndPutAway, config.allowRemoteOpen));
             }
         });

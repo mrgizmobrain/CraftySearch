@@ -259,7 +259,7 @@ public final class StorageTransfer {
     }
 
     private static List<Found> nearestFirst(ServerPlayer player, int radius, Set<ContainerKind> kinds) {
-        List<Found> found = StorageScanner.scan(player, StorageSync.clampRadius(radius), kinds);
+        List<Found> found = StorageScanner.scan(player, StorageSync.clampRadius(player, radius), kinds);
         Vec3 eye = player.getEyePosition();
         found.sort(Comparator.comparingDouble(f -> f.distanceSqr(eye)));
         return found;

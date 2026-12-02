@@ -263,7 +263,7 @@ Client (`config/craftysearch-client.json` plus an in-game screen):
 
 Server (`config/craftysearch-server.json`):
 - `enabled` (default true)
-- `maxRadius` (default 32)
+- `maxRadius` (default 32). Not for the owner of a singleplayer world (Dec 1, the user's report that raising the radius past 32 did nothing in singleplayer): their own computer pays for it, so they get up to 128 (`ServerConfig.maxRadius(player)`). LAN guests and dedicated servers keep the cap.
 - `allowCrafting` (default true)
 - `allowTakeAndPutAway` (default true, phase 5)
 - `allowRemoteOpen` (default true, Nov 9): a right-click on a tile opens its container from anywhere within the radius. Off, players can still open the ones within reach that way. Sent in `hello`.
