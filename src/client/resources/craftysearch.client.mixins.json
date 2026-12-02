@@ -14,8 +14,11 @@
     "IpnSlotHighlightMixin",
     "LocalPlayerMixin",
     "MultiPlayerGameModeMixin",
+    "OverlayRecipeButtonAccessor",
+    "OverlayRecipeComponentAccessor",
     "RecipeBookComponentInvoker",
     "RecipeBookComponentMixin",
+    "RecipeBookPageMixin",
     "RecipeButtonMixin",
     "RecipeCollectionAccessor"
   ],
