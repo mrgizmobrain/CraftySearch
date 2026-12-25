@@ -11,6 +11,7 @@
     "ClientPacketListenerMixin",
     "CraftingRecipeBookComponentMixin",
     "IpnActionsMixin",
+    "IpnContinuousCraftingMixin",
     "IpnSlotHighlightMixin",
     "LocalPlayerMixin",
     "MultiPlayerGameModeMixin",

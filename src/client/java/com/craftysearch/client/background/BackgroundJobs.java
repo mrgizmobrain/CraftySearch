@@ -635,8 +635,8 @@ public final class BackgroundJobs {
             mc.gui.setScreen(null);
             BackgroundAccess.useBlock(mc, r.table);
         }
-        // An automatic job stops quietly, so the log is the only place that says why.
-        if (r.job.automatic()) CraftySearch.LOGGER.info("Stopped reading stacked carts: {}", message);
+        // An automatic job (stacked carts, containers someone else used) stops quietly, so the log is the only place that says why.
+        if (r.job.automatic()) CraftySearch.LOGGER.info("Stopped reading containers in the background: {}", message);
         else if (message != null && mc.player != null) mc.player.sendOverlayMessage(Component.translatable(message));
     }
 

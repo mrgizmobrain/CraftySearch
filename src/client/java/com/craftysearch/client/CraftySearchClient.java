@@ -35,6 +35,9 @@ public class CraftySearchClient implements ClientModInitializer {
     /** A keyboard key by default: the type's name changed in 26.3 (KEYSYM to KEYBOARD), so it's left out. */
     public static final KeyMapping OPEN_STORAGE = new KeyMapping("key.craftysearch.open_storage", InputConstants.KEY_G, CATEGORY);
 
+    /** The mod may hold something about a world: from joining it until it's gone. */
+    private static boolean inWorld;
+
     @Override
     public void onInitializeClient() {
         ClientConfig.load();
@@ -46,21 +49,34 @@ public class CraftySearchClient implements ClientModInitializer {
         ServerMode.register();
         BackgroundJobs.register();
 
-        ClientPlayConnectionEvents.JOIN.register((handler, sender, mc) -> ContainerMemory.get().open(mc, handler.registryAccess()));
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, mc) -> {
-            ContainerMemory.get().close();
-            ServerMode.reset();
-            BackgroundJobs.reset();
-            Highlights.clear();
-            // Both hold on to the world through their recipe index; let it be freed.
-            RecipeStorage.reset();
-            CraftChains.clearCache();
-            StorageIndex.clearCache();
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, mc) -> {
+            // A quick switch to another server may leave no tick in between to notice it.
+            if (inWorld) leaveWorld();
+            inWorld = true;
+            ContainerMemory.get().open(mc, handler.registryAccess());
+        });
+        // Rather than Fabric's disconnect event, which comes on the network's thread, while the panel may be
+        // counting, and not at all when a proxy moves the player to another of its servers.
+        ClientTickEvents.START_CLIENT_TICK.register(mc -> {
+            if (inWorld && mc.level == null) leaveWorld();
         });
         ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> ContainerMemory.get().close());
         ClientTickEvents.END_CLIENT_TICK.register(CraftySearchClient::tick);
 
         CraftySearch.LOGGER.info("Crafty Search loaded (client)");
+    }
+
+    /** Drops everything about the world and server the player was on. */
+    private static void leaveWorld() {
+        inWorld = false;
+        ContainerMemory.get().close();
+        ServerMode.reset();
+        BackgroundJobs.reset();
+        Highlights.clear();
+        // Both hold on to the world through their recipe index; let it be freed.
+        RecipeStorage.reset();
+        CraftChains.clearCache();
+        StorageIndex.clearCache();
     }
 
     private static void tick(Minecraft mc) {

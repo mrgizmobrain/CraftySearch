@@ -27,7 +27,7 @@ public final class ServerMode {
         ClientPlayNetworking.registerGlobalReceiver(HelloPayload.TYPE, (payload, context) -> onHello(payload));
         ClientPlayNetworking.registerGlobalReceiver(StorageUpdatePayload.TYPE,
                 (payload, context) -> LiveStorage.get().apply(context.client(), payload));
-        ClientTickEvents.END_CLIENT_TICK.register(mc -> ServerOutbox.tick());
+        ClientTickEvents.END_CLIENT_TICK.register(ServerOutbox::tick);
     }
 
     public static boolean active() {

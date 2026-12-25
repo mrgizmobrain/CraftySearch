@@ -78,21 +78,24 @@ public final class StorageScanner {
                 if (chunk == null) continue;
                 for (BlockEntity be : chunk.getBlockEntities().values()) {
                     BlockPos pos = be.getBlockPos();
-                    if (!inCube(pos, center, radius) || !(be instanceof Container container)) continue;
+                    if (be.isRemoved() || !inCube(pos, center, radius) || !(be instanceof Container container)) continue;
                     ContainerKind kind = ContainerKind.of(be.getBlockState());
-                    if (kind == null || !kinds.contains(kind) || !accessible(be, respectLocks)) continue;
-                    // Claims and spawn protection: only what the player could open by hand.
-                    if (!Protection.mayOpen(player, level, pos)) continue;
-
+                    if (kind == null || !kinds.contains(kind)) continue;
                     BlockPos other = ContainerKind.otherHalf(pos, be.getBlockState());
+                    BlockPos first = other != null && other.compareTo(pos) < 0 ? other : pos;
+                    // The second half of a double chest: settled when the first came by.
+                    if (found.containsKey(first) || skipped.contains(first)) continue;
+                    // Claims and spawn protection: only what the player could open by hand.
+                    if (!accessible(be, respectLocks) || !Protection.mayOpen(player, level, pos)) {
+                        skipped.add(first);
+                        continue;
+                    }
                     if (other == null) {
                         found.put(pos, new Found(pos, null, null, kind, List.of(container)));
                         continue;
                     }
-                    BlockPos first = other.compareTo(pos) < 0 ? other : pos;
-                    if (found.containsKey(first) || skipped.contains(first)) continue;
                     // The other half may be just outside the cube; it still belongs to this chest.
-                    BlockEntity otherBe = level.isLoaded(other) ? level.getBlockEntity(other) : null;
+                    BlockEntity otherBe = existing(level, chunk, other);
                     List<Container> halves;
                     if (otherBe instanceof Container otherContainer && ContainerKind.of(otherBe.getBlockState()) == ContainerKind.CHEST) {
                         // Vanilla only opens a double chest when neither half is locked. A claim
@@ -116,6 +119,18 @@ public final class StorageScanner {
         List<Found> result = new ArrayList<>(found.values());
         if (kinds.stream().anyMatch(ContainerKind::isEntity)) addVehicles(player, level, center, radius, kinds, result);
         return result;
+    }
+
+    /**
+     * The block entity at {@code pos}, or null if there's none. {@code Level.getBlockEntity} makes a
+     * missing one on the spot, in the middle of the scan going through the very same map.
+     */
+    private static @Nullable BlockEntity existing(ServerLevel level, LevelChunk chunk, BlockPos pos) {
+        int cx = SectionPos.blockToSectionCoord(pos.getX());
+        int cz = SectionPos.blockToSectionCoord(pos.getZ());
+        LevelChunk holder = chunk.getPos().x() == cx && chunk.getPos().z() == cz ? chunk : level.getChunkSource().getChunkNow(cx, cz);
+        BlockEntity be = holder == null ? null : holder.getBlockEntities().get(pos);
+        return be == null || be.isRemoved() ? null : be;
     }
 
     /** Chest minecarts and boats in the cube, found with one entity query over loaded sections. Every cart in a stack counts. */

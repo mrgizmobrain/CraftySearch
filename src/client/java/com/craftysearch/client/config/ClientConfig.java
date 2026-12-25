@@ -1,6 +1,7 @@
 package com.craftysearch.client.config;
 
 import com.craftysearch.CraftySearch;
+import com.craftysearch.SafeFiles;
 import com.craftysearch.storage.ContainerKind;
 import com.craftysearch.storage.PutAwayRule;
 import com.google.gson.Gson;
@@ -13,7 +14,6 @@ import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.Reader;
-import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -294,6 +294,9 @@ public final class ClientConfig {
                 }
             } catch (IOException | JsonParseException e) {
                 CraftySearch.LOGGER.warn("Could not read {}, using defaults", FILE, e);
+                // The next save writes over it.
+                SafeFiles.keepCopy(FILE);
+                instance = new ClientConfig();
             }
         }
         instance.sanitize();
@@ -302,10 +305,7 @@ public final class ClientConfig {
 
     public static void save() {
         try {
-            Files.createDirectories(FILE.getParent());
-            try (Writer writer = Files.newBufferedWriter(FILE)) {
-                GSON.toJson(instance, writer);
-            }
+            SafeFiles.write(FILE, GSON.toJson(instance));
         } catch (IOException e) {
             CraftySearch.LOGGER.warn("Could not write {}", FILE, e);
         }

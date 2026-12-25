@@ -156,8 +156,9 @@ public final class PanelHooks {
             ClientConfig config = ClientConfig.get();
             site.setOpen(config, !site.open(config));
             ClientConfig.save();
-            // The screen moves over for the panel (see shift), which takes laying it out again.
-            pendingRelayout = screen;
+            // The screen moves over for the panel (see shift), which takes laying it out again. Not "screen":
+            // held by its own entry in ATTACHED, a closed screen (and its world) would never be freed.
+            pendingRelayout = Minecraft.getInstance().gui.screen();
         });
         Attached attached = new Attached(site, panel, toggle);
         ATTACHED.put(screen, attached);

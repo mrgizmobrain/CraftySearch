@@ -23,6 +23,21 @@ loom {
     }
 }
 
+fabricApi {
+    // Automated in-game tests (src/gametest, docs/testing.md): gradlew runClientGameTest plays them in a
+    // client of its own, in build/run/clientGameTest. They aren't part of "build" or of the released jar.
+    configureTests {
+        createSourceSet = true
+        modId = "craftysearch-test"
+        enableGameTests = false
+    }
+}
+
+// gradlew runClientGameTest -Ponly="a drag": only the cases with that in their name.
+providers.gradleProperty("only").orNull?.let { only ->
+    loom.runs.named("clientGameTest") { vmArg("-Dcraftysearch.test.only=$only") }
+}
+
 repositories {
     // Mod Menu, for the settings button in its mod list.
     maven("https://maven.terraformersmc.com/releases/") {

@@ -18,6 +18,7 @@ import net.minecraft.network.protocol.game.ClientboundOpenScreenPacket;
 import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerInputPacket;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Input;
@@ -50,7 +51,19 @@ public final class BackgroundAccess {
     private record Expected(long until, int closingContainerId, boolean discard, @Nullable MenuType<?> type) {
     }
 
-    private record Muted(AABB area, boolean sounds, boolean lid, long until) {
+    /** A container the mod opened, whose own sounds and lid events are hidden until {@code until}. */
+    private static final class Muted {
+        final AABB area;
+        final boolean sounds;
+        final boolean lid;
+        long until;
+
+        Muted(AABB area, boolean sounds, boolean lid, long until) {
+            this.area = area;
+            this.sounds = sounds;
+            this.lid = lid;
+            this.until = until;
+        }
     }
 
     private static @Nullable Expected expected;
@@ -59,6 +72,8 @@ public final class BackgroundAccess {
     private static @Nullable Screen reopening;
     private static long reopenUntil;
     private static final List<Muted> MUTED = new ArrayList<>();
+    /** The one for the container being used now, if anything of it is hidden. */
+    private static @Nullable Muted muting;
 
     private BackgroundAccess() {
     }
@@ -75,10 +90,12 @@ public final class BackgroundAccess {
         long now = System.currentTimeMillis();
         expected = new Expected(now + timeoutMillis, closingContainerId, false, menuType(container.kind()));
         hidden = null;
+        muting = null;
         ClientConfig.ClientOnly config = ClientConfig.get().clientOnly;
         if (config.muteOwnContainerSounds || config.hideOwnContainerAnimations) {
-            MUTED.add(new Muted(container.box(mc.level).inflate(0.5), config.muteOwnContainerSounds,
-                    config.hideOwnContainerAnimations, now + timeoutMillis + MUTE_AFTER_CLOSE_MILLIS));
+            muting = new Muted(container.box(mc.level).inflate(0.5), config.muteOwnContainerSounds,
+                    config.hideOwnContainerAnimations, now + timeoutMillis + MUTE_AFTER_CLOSE_MILLIS);
+            MUTED.add(muting);
         }
         if (cart != null) useEntity(mc, cart);
         else useBlock(mc, container.pos());
@@ -161,8 +178,12 @@ public final class BackgroundAccess {
         hidden = null;
         expected = null;
         // The close sound and lid event arrive after the close, so keep hiding them a little longer.
-        long until = System.currentTimeMillis() + MUTE_AFTER_CLOSE_MILLIS;
-        MUTED.replaceAll(m -> new Muted(m.area(), m.sounds(), m.lid(), Math.max(m.until(), until)));
+        muteUntil(System.currentTimeMillis() + MUTE_AFTER_CLOSE_MILLIS);
+    }
+
+    /** For the container used last only: the ones before it may be in use by someone else by now. */
+    private static void muteUntil(long until) {
+        if (muting != null) muting.until = Math.max(muting.until, until);
     }
 
     /**
@@ -184,13 +205,17 @@ public final class BackgroundAccess {
     static void giveUp(Minecraft mc, long until) {
         Expected e = expected;
         closeHidden(mc);
-        if (e != null) expected = new Expected(until, -1, true, e.type());
+        if (e == null) return;
+        expected = new Expected(until, -1, true, e.type());
+        muteUntil(until + MUTE_AFTER_CLOSE_MILLIS);
     }
 
     static void reset() {
         expected = null;
         hidden = null;
         reopening = null;
+        muting = null;
+        MUTED.clear();
     }
 
     // ---- Called from ClientPacketListenerMixin, on the client thread ----
@@ -243,11 +268,13 @@ public final class BackgroundAccess {
                 && System.currentTimeMillis() <= e.until();
     }
 
-    public static boolean shouldMuteSound(double x, double y, double z) {
+    /** The container's own sounds are block sounds; someone walking over it is heard as always. */
+    public static boolean shouldMuteSound(SoundSource source, double x, double y, double z) {
+        if (source != SoundSource.BLOCKS || MUTED.isEmpty()) return false;
         long now = System.currentTimeMillis();
-        MUTED.removeIf(m -> m.until() < now);
+        MUTED.removeIf(m -> m.until < now);
         for (Muted m : MUTED) {
-            if (m.sounds() && m.area().contains(x, y, z)) return true;
+            if (m.sounds && m.area.contains(x, y, z)) return true;
         }
         return false;
     }
@@ -255,10 +282,10 @@ public final class BackgroundAccess {
     /** Chest and shulker box lids open through block events; hiding them keeps the lid shut for us. */
     public static boolean shouldHideBlockEvent(BlockPos pos) {
         long now = System.currentTimeMillis();
-        MUTED.removeIf(m -> m.until() < now);
+        MUTED.removeIf(m -> m.until < now);
         Vec3 center = Vec3.atCenterOf(pos);
         for (Muted m : MUTED) {
-            if (m.lid() && m.area().contains(center)) return true;
+            if (m.lid && m.area.contains(center)) return true;
         }
         return false;
     }

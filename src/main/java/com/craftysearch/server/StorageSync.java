@@ -3,6 +3,7 @@ package com.craftysearch.server;
 import com.craftysearch.CraftySearch;
 import com.craftysearch.ServerConfig;
 import com.craftysearch.network.StorageUpdatePayload;
+import com.craftysearch.network.StorageUpdatePayload.ItemCount;
 import com.craftysearch.network.SubscribePayload;
 import com.craftysearch.server.StorageScanner.Found;
 import com.craftysearch.storage.ContainerKey;
@@ -15,6 +16,7 @@ import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -30,13 +32,22 @@ import java.util.UUID;
  */
 public final class StorageSync {
     private static final int INTERVAL_TICKS = 10;
-    private static final int CONTAINERS_PER_PAYLOAD = 64;
+    /**
+     * The most one update may hold, before compression. Vanilla can't send a packet of 2 MiB or more
+     * (8 MiB before compression): it drops the connection instead. A few boxes of long written books in
+     * range are enough for that, so updates are split by size.
+     */
+    private static final int MAX_UPDATE_BYTES = 1_000_000;
+    /** More than a container takes in an update besides its items. */
+    private static final int CONTAINER_OVERHEAD_BYTES = 64;
     private static final int REPORT_INTERVAL_TICKS = 20 * 60;
     /** A tick's scans taking this long (a tenth of a tick) are worth a line in the log. */
     private static final double SLOW_MILLIS = 5.0;
     private static final Map<UUID, Subscription> SUBSCRIPTIONS = new HashMap<>();
     /** Players the mod moved items for this tick. */
     private static final Set<UUID> CHANGED = new HashSet<>();
+    /** Containers already reported as holding more than can be sent. */
+    private static final Set<ContainerKey> REPORTED = new HashSet<>();
     private static long timedNanos;
     private static long slowestNanos;
     private static int timedScans;
@@ -76,6 +87,7 @@ public final class StorageSync {
     public static void clear() {
         SUBSCRIPTIONS.clear();
         CHANGED.clear();
+        REPORTED.clear();
         timedSince = 0;
     }
 
@@ -90,12 +102,12 @@ public final class StorageSync {
 
     public static void tick(MinecraftServer server) {
         if (SUBSCRIPTIONS.isEmpty()) return;
-        boolean everyone = server.getTickCount() % INTERVAL_TICKS == 0;
-        if (!everyone && CHANGED.isEmpty()) return;
         long start = System.nanoTime();
         int synced = 0;
         for (Map.Entry<UUID, Subscription> entry : SUBSCRIPTIONS.entrySet()) {
-            if (!everyone && !CHANGED.contains(entry.getKey())) continue;
+            // Everyone every INTERVAL_TICKS, spread over the ticks so a full server's scans don't all fall in one.
+            boolean due = Math.floorMod(server.getTickCount() + entry.getKey().hashCode(), INTERVAL_TICKS) == 0;
+            if (!due && !CHANGED.contains(entry.getKey())) continue;
             ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
             if (player == null) continue;
             sync(player, entry.getValue());
@@ -158,14 +170,50 @@ public final class StorageSync {
         });
         if (!reset && removed.isEmpty() && changed.isEmpty()) return;
 
-        // Split big updates so no single payload gets near the packet size limit.
-        int start = 0;
-        do {
-            int end = Math.min(start + CONTAINERS_PER_PAYLOAD, changed.size());
-            boolean first = start == 0;
-            ServerPlayNetworking.send(player, new StorageUpdatePayload(first && reset,
-                    first ? removed : List.of(), List.copyOf(changed.subList(start, end))));
-            start = end;
-        } while (start < changed.size());
+        StorageUpdatePayload.Sizer sizer = new StorageUpdatePayload.Sizer(player.registryAccess(), MAX_UPDATE_BYTES);
+        List<StorageUpdatePayload.Container> batch = new ArrayList<>();
+        int bytes = 0;
+        for (StorageUpdatePayload.Container container : changed) {
+            int size = sizer.size(container);
+            if (size < 0) {
+                container = withoutUnsendable(container, sizer);
+                size = sizer.size(container);
+            }
+            if (bytes + size > MAX_UPDATE_BYTES) {
+                ServerPlayNetworking.send(player, new StorageUpdatePayload(reset, List.copyOf(removed), List.copyOf(batch)));
+                reset = false;
+                removed.clear();
+                batch.clear();
+                bytes = 0;
+            }
+            batch.add(container);
+            bytes += size;
+        }
+        ServerPlayNetworking.send(player, new StorageUpdatePayload(reset, List.copyOf(removed), List.copyOf(batch)));
+    }
+
+    /**
+     * A container too big for one update, or holding something no packet can carry, without what
+     * doesn't fit. The biggest items go first, so everything ordinary beside them still shows.
+     */
+    private static StorageUpdatePayload.Container withoutUnsendable(StorageUpdatePayload.Container container,
+                                                                    StorageUpdatePayload.Sizer sizer) {
+        record Sized(ItemCount item, int bytes) {
+        }
+        List<Sized> bySize = container.items().stream().map(item -> new Sized(item, sizer.size(item)))
+                .filter(sized -> sized.bytes() >= 0).sorted(Comparator.comparingInt(Sized::bytes)).toList();
+        List<ItemCount> sent = new ArrayList<>();
+        int bytes = CONTAINER_OVERHEAD_BYTES;
+        for (Sized sized : bySize) {
+            bytes += sized.bytes();
+            if (bytes > MAX_UPDATE_BYTES) break;
+            sent.add(sized.item());
+        }
+        if (REPORTED.add(container.key())) {
+            CraftySearch.LOGGER.warn("The {} at {} holds more data than a packet can carry; {} of its {} kinds of item won't show in the storage panel",
+                    ContainerKind.values()[container.kind()].id(), container.pos().toShortString(), container.items().size() - sent.size(),
+                    container.items().size());
+        }
+        return new StorageUpdatePayload.Container(container.key(), container.pos(), container.other(), container.kind(), sent);
     }
 }

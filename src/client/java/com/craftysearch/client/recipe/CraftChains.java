@@ -223,6 +223,9 @@ public final class CraftChains {
         public @Nullable Chain plan(RecipeDisplayId recipe, int amount) {
             Option option = index.byId.get(recipe);
             if (option == null || amount <= 0) return null;
+            // Most recipes need something there's no way to get. Finding that out by searching means copying the whole
+            // pool first, for each of them, every time the recipe book refreshes.
+            if (!allObtainable(option, obtainable.getLast())) return null;
             Search search = new Search();
             // The clicked recipe's own result is never an intermediate for itself.
             search.chain.add(option.result().getItem());

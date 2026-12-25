@@ -1,5 +1,6 @@
 package com.craftysearch.client.background;
 
+import com.craftysearch.client.gui.Texts;
 import com.craftysearch.client.memory.MemoryEntry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
@@ -76,8 +77,8 @@ final class ScanJob extends BackgroundJob {
             // Left out: those that didn't open, or were out of reach by the time their turn came.
             int skipped = containers().size() - read;
             mc.player.sendOverlayMessage(skipped == 0
-                    ? Component.translatable("craftysearch.background.checked_all", read)
-                    : Component.translatable("craftysearch.background.checked_all_skipped", read, skipped));
+                    ? Component.translatable("craftysearch.background.checked_all", Texts.containers(read))
+                    : Component.translatable("craftysearch.background.checked_all_skipped", Texts.containers(read), skipped));
         }
         return Result.DONE_NO_MESSAGE;
     }

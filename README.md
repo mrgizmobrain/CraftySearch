@@ -103,6 +103,8 @@ With JDK 25:
 
 The jar is written to `build/libs`. `./gradlew runClient` starts a development client; add `-Pwith=jei` (or `rei`, `opac`, `flan`, `cpa`, comma-separated) to try an integration.
 
+`tools/game-tests.sh` plays the automated in-game tests in four game windows, on Windows with Git Bash; see [docs/testing.md](docs/testing.md).
+
 The design, and the decisions made along the way, are in [SPEC.md](SPEC.md).
 
 ## License

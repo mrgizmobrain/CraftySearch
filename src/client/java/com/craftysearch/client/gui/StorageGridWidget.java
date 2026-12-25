@@ -321,17 +321,17 @@ final class StorageGridWidget extends AbstractWidget {
         if (total.inStorage() > 0) {
             if (config.memory.showStaleAge && !ServerMode.active()) {
                 // Live data from the server is never stale.
-                lines.add(Component.translatable("craftysearch.tooltip.storage_seen", total.inStorage(), total.looseContainers(),
+                lines.add(Component.translatable("craftysearch.tooltip.storage_seen", total.inStorage(), Texts.containers(total.looseContainers()),
                         formatAge(System.currentTimeMillis() - total.oldestSeenMillis())).withStyle(ChatFormatting.GRAY));
             } else {
-                lines.add(Component.translatable("craftysearch.tooltip.storage", total.inStorage(), total.looseContainers())
+                lines.add(Component.translatable("craftysearch.tooltip.storage", total.inStorage(), Texts.containers(total.looseContainers()))
                         .withStyle(ChatFormatting.GRAY));
             }
         }
         if (total.inBoxes() > 0) {
             // Boxes the player carries are in no container.
             Component boxed = total.boxContainers() > 0
-                    ? Component.translatable("craftysearch.tooltip.in_boxes_containers", total.inBoxes(), total.boxContainers())
+                    ? Component.translatable("craftysearch.tooltip.in_boxes_containers", total.inBoxes(), Texts.containers(total.boxContainers()))
                     : Component.translatable("craftysearch.tooltip.in_boxes", total.inBoxes());
             lines.add(boxed.copy().withStyle(ChatFormatting.GRAY));
         }

@@ -36,11 +36,9 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
 /**
  * Server-side crafting from storage (spec 3.3 and 4.1). Vanilla recipe placement only takes
@@ -48,7 +46,6 @@ import java.util.UUID;
  * or nothing, then lets vanilla place the recipe and optionally crafts it into the inventory.
  */
 public final class StorageCrafting {
-    private static final Map<UUID, Long> LAST_REQUEST_TICK = new HashMap<>();
     /** {@link #pullFor}'s "as many as possible". */
     private static final int BIGGEST = -1;
     /** Caps one intermediate step, whatever a client asks for. */
@@ -63,25 +60,18 @@ public final class StorageCrafting {
     private StorageCrafting() {
     }
 
-    public static void forget(ServerPlayer player) {
-        LAST_REQUEST_TICK.remove(player.getUUID());
-    }
-
-    public static void handle(MinecraftServer server, ServerPlayer player, CraftRequestPayload request) {
+    public static void handle(ServerPlayer player, CraftRequestPayload request) {
         ServerConfig config = ServerConfig.get();
         if (!config.enabled) return;
         if (!config.allowCrafting) {
             message(player, "disabled");
             return;
         }
-        // One request per tick is plenty for clicks and keeps a spamming client cheap.
-        Long last = LAST_REQUEST_TICK.put(player.getUUID(), (long) server.getTickCount());
-        if (last != null && last == server.getTickCount()) return;
-
         // The same checks vanilla makes for its place-recipe packet.
         AbstractContainerMenu open = player.containerMenu;
         if (player.isSpectator() || open.containerId != request.containerId() || !open.stillValid(player)
                 || !(open instanceof AbstractCraftingMenu menu)) return;
+        MinecraftServer server = player.level().getServer();
         RecipeManager.ServerDisplayInfo info = server.getRecipeManager().getRecipeFromDisplay(request.recipe());
         if (info == null) return;
         RecipeHolder<?> holder = info.parent();

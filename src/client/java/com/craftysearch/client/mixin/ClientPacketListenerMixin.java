@@ -39,7 +39,7 @@ abstract class ClientPacketListenerMixin {
     @Inject(method = "handleSoundEvent", cancellable = true,
             at = @At(value = "INVOKE", target = ON_CLIENT_THREAD, shift = At.Shift.AFTER))
     private void craftysearch$muteBackgroundContainer(ClientboundSoundPacket packet, CallbackInfo ci) {
-        if (BackgroundAccess.shouldMuteSound(packet.getX(), packet.getY(), packet.getZ())) ci.cancel();
+        if (BackgroundAccess.shouldMuteSound(packet.getSource(), packet.getX(), packet.getY(), packet.getZ())) ci.cancel();
     }
 
     @Inject(method = "handleBlockEvent", cancellable = true,

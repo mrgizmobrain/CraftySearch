@@ -152,11 +152,11 @@ public final class StorageIndex {
                 b.storage += e.getIntValue();
                 b.looseIn(entry);
                 if (lookInBoxes) {
-                    forEachInBox(e.getKey().stack(), e.getIntValue(), (inner, count) -> {
-                        Builder in = builders.computeIfAbsent(ItemKey.normalized(inner), Builder::new);
-                        in.boxes += count;
+                    for (ItemKey.Inside inside : e.getKey().inside()) {
+                        Builder in = builders.computeIfAbsent(inside.tile(), Builder::new);
+                        in.boxes += (long) inside.count() * e.getIntValue();
                         in.boxedIn(entry);
-                    });
+                    }
                 }
             }
         }
@@ -275,13 +275,13 @@ public final class StorageIndex {
     /** How many of a tile's item a container holds inside its shulker boxes, with {@code shulkerContents} on. */
     public static long inBoxes(MemoryEntry entry, ItemKey tile) {
         if (!ClientConfig.get().shulkerContents) return 0;
-        long[] count = {0};
+        long count = 0;
         for (Object2IntMap.Entry<ItemKey> e : entry.counts().object2IntEntrySet()) {
-            forEachInBox(e.getKey().stack(), e.getIntValue(), (inner, n) -> {
-                if (tile.matchesTile(inner)) count[0] += n;
-            });
+            for (ItemKey.Inside inside : e.getKey().inside()) {
+                if (inside.tile().equals(tile)) count += (long) inside.count() * e.getIntValue();
+            }
         }
-        return count[0];
+        return count;
     }
 
     private static final class Builder {
