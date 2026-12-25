@@ -26,7 +26,9 @@ Minecraft version (decided Dec 1).
    mods) and `fabric.mod.json`.
 3. Build and fix what the compiler finds. Then compare `javap -p` of every class a mixin
    targets between the old and new jars, since a mixin that no longer applies still builds.
-4. Copy the test world and configs into its `run/`, start `runClient`, and test it all once
+4. Run the automated tests there ([testing.md](testing.md); a new worktree needs
+   `gradlew runClientGameTest -Ponly=none` once first).
+5. Copy the test world and configs into its `run/`, start `runClient`, and test it all once
    in-game.
 
 ### Dropping an old version
@@ -37,9 +39,10 @@ version, and update the table above. Supporting the newest two or three versions
 
 ## A feature or fix
 
-1. Build it on `main`. The user tests it fully in-game on that version.
+1. Build it on `main`, with a case in `src/gametest` for what it does, and run `tools/game-tests.sh`
+   ([testing.md](testing.md)). Then the user tests it fully in-game on that version.
 2. Commit it on `main`, add a line to `CHANGELOG.md` under "Unreleased".
-3. Merge it into each newer branch in turn, and build each one.
+3. Merge it into each newer branch in turn, build each one, and run the tests there.
 4. The user does a short check on each other version: the feature itself, plus anything
    touching mixins, input (mouse buttons, keys) or rendering, which change between versions.
 5. Push only when the user says so, all branches together.

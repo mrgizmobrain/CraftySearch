@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "craftysearch-test",
+  "version": "1.0.0",
+  "name": "Crafty Search tests",
+  "description": "Automated in-game tests. Never part of the released jar.",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.craftysearch.test.SteadyStart"
+    ],
+    "fabric-client-gametest": [
+      "com.craftysearch.test.CraftySearchTests"
+    ]
+  },
+  "depends": {
+    "craftysearch": "*",
+    "fabric-client-gametest-api-v1": "*"
+  }
+}
