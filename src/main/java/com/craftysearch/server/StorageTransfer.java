@@ -9,7 +9,6 @@ import com.craftysearch.storage.ItemKey;
 import com.craftysearch.storage.PutAwayMatch;
 import com.craftysearch.storage.PutAwayRule;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
@@ -21,11 +20,8 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
@@ -33,9 +29,8 @@ import java.util.stream.Collectors;
  * Items move straight between containers and the player's cursor or inventory.
  */
 public final class StorageTransfer {
-    private static final int MAX_REQUESTS_PER_TICK = 4;
-    /** Per player: the tick last counted, and how many requests came in it. */
-    private static final Map<UUID, long[]> REQUESTS_THIS_TICK = new HashMap<>();
+    /** The most of an item one throw drops (or a stack, if that's more). A real one stands for a few presses of the drop key. */
+    private static final int MAX_THROWN = 64;
 
     /** A put-away target, described for the item being stored. */
     private record Target(Found found, int match, boolean isCopperChest, boolean isEmpty, boolean hasRoom)
@@ -48,7 +43,7 @@ public final class StorageTransfer {
                 for (int i = 0; i < container.getContainerSize(); i++) {
                     ItemStack stack = container.getItem(i);
                     if (stack.isEmpty()) {
-                        room |= container.canPlaceItem(i, moving);
+                        room |= ContainerInsert.accepts(container, i, moving);
                         continue;
                     }
                     empty = false;
@@ -63,16 +58,12 @@ public final class StorageTransfer {
     private StorageTransfer() {
     }
 
-    public static void forget(ServerPlayer player) {
-        REQUESTS_THIS_TICK.remove(player.getUUID());
-    }
-
     /**
      * Takes each requested item in turn. The containers are found once for the whole request;
      * a shift-drag over tiles sends many items at once (Nov 9). At most one message is shown.
      */
-    public static void take(MinecraftServer server, ServerPlayer player, TakePayload request) {
-        if (!allowed(server, player) || request.items().isEmpty()) return;
+    public static void take(ServerPlayer player, TakePayload request) {
+        if (!allowed(player) || request.items().isEmpty()) return;
         boolean toCursor = request.has(TakePayload.TO_CURSOR);
         if (toCursor && request.items().size() > 1) return;
         StorageSync.changedBy(player);
@@ -141,6 +132,8 @@ public final class StorageTransfer {
         } else if (!drop) {
             amount = Math.min(amount, LockedSlots.spaceFor(player.getInventory(), template, locked));
             if (amount <= 0) return "no_space";
+        } else {
+            amount = Math.min(amount, Math.max(maxStack, MAX_THROWN));
         }
 
         ItemStack taken = collect(found, kept, template, amount);
@@ -174,8 +167,8 @@ public final class StorageTransfer {
      * Stores the stack from each requested slot in turn. The containers are found once for the
      * whole request; each item is matched to them afresh, as the earlier ones fill them up.
      */
-    public static void putAway(MinecraftServer server, ServerPlayer player, PutAwayPayload request) {
-        if (!allowed(server, player) || request.slots().isEmpty()) return;
+    public static void putAway(ServerPlayer player, PutAwayPayload request) {
+        if (!allowed(player) || request.slots().isEmpty()) return;
         StorageSync.changedBy(player);
         Set<ContainerKind> kinds = ContainerKind.fromMask(request.kindsMask()).stream()
                 .filter(ContainerKind::acceptsPutAway).collect(Collectors.toSet());
@@ -223,22 +216,14 @@ public final class StorageTransfer {
         return fitted;
     }
 
-    private static boolean allowed(MinecraftServer server, ServerPlayer player) {
+    private static boolean allowed(ServerPlayer player) {
         ServerConfig config = ServerConfig.get();
         if (!config.enabled || player.isSpectator()) return false;
         if (!config.allowTakeAndPutAway) {
             message(player, "disabled");
             return false;
         }
-        // A few requests per tick: a quick shift-drag or scroll can send several, and the client
-        // already spaces them out; more than that would let a spamming client cost a lot.
-        long tick = server.getTickCount();
-        long[] seen = REQUESTS_THIS_TICK.computeIfAbsent(player.getUUID(), id -> new long[] {-1, 0});
-        if (seen[0] != tick) {
-            seen[0] = tick;
-            seen[1] = 0;
-        }
-        return ++seen[1] <= MAX_REQUESTS_PER_TICK;
+        return true;
     }
 
     /** Moves what fits of {@code stack} into main-inventory slot {@code slot}, if it's a real slot. */

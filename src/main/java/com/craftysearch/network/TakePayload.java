@@ -56,6 +56,11 @@ public record TakePayload(List<ItemStack> items, int flags, int radius, int kind
         return (flags & flag) != 0;
     }
 
+    /** The same take, into the inventory instead of onto the cursor. */
+    public TakePayload intoInventory() {
+        return has(TO_CURSOR) ? new TakePayload(items, flags & ~TO_CURSOR, radius, kindsMask, amount, targetSlot, lockedSlots) : this;
+    }
+
     @Override
     public Type<TakePayload> type() {
         return TYPE;

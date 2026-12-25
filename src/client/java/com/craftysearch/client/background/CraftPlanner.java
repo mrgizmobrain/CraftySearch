@@ -1,5 +1,6 @@
 package com.craftysearch.client.background;
 
+import com.craftysearch.client.compat.IpnLockedSlots;
 import com.craftysearch.client.config.ClientConfig;
 import com.craftysearch.client.memory.MemoryEntry;
 import com.craftysearch.client.recipe.CraftChains;
@@ -23,6 +24,7 @@ import net.minecraft.world.item.crafting.display.RecipeDisplayId;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -159,19 +161,27 @@ final class CraftPlanner {
     }
 
     /**
-     * Rough check that the pulled stacks get a slot each. Shift-clicking never drops
-     * anything (what doesn't fit stays in the container), so this only avoids starting a
-     * craft that can't finish.
+     * Whether the pulled items have room: in matching stacks first, then in empty slots, and never
+     * in a slot IPN has locked. Storage is taken to hold them without special components. If that's
+     * wrong the craft stops partway, but nothing is dropped (what doesn't fit stays in the container).
      */
     private static boolean fits(Inventory inventory, Map<Item, Integer> toPull) {
+        Map<Item, Integer> left = new HashMap<>(toPull);
         int free = 0;
-        for (ItemStack stack : inventory.getNonEquipmentItems()) {
-            if (stack.isEmpty()) free++;
+        List<ItemStack> slots = inventory.getNonEquipmentItems();
+        for (int i = 0; i < slots.size(); i++) {
+            if (IpnLockedSlots.isLocked(i)) continue;
+            ItemStack stack = slots.get(i);
+            if (stack.isEmpty()) {
+                free++;
+            } else if (left.containsKey(stack.getItem()) && stack.getComponentsPatch().isEmpty()) {
+                left.merge(stack.getItem(), stack.getCount() - stack.getMaxStackSize(), Integer::sum);
+            }
         }
         int needed = 0;
-        for (Map.Entry<Item, Integer> e : toPull.entrySet()) {
-            int maxStack = e.getKey().getDefaultMaxStackSize();
-            needed += (e.getValue() + maxStack - 1) / maxStack;
+        for (Map.Entry<Item, Integer> e : left.entrySet()) {
+            int maxStack = e.getKey().components().getOrDefault(DataComponents.MAX_STACK_SIZE, 1);
+            if (e.getValue() > 0) needed += Math.ceilDiv(e.getValue(), maxStack);
         }
         return needed <= free;
     }

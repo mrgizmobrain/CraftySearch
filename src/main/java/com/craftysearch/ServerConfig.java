@@ -8,7 +8,6 @@ import net.minecraft.server.level.ServerPlayer;
 
 import java.io.IOException;
 import java.io.Reader;
-import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -57,21 +56,25 @@ public final class ServerConfig {
         return player.level().getServer().isSingleplayerOwner(player.nameAndId()) ? RADIUS_LIMIT : maxRadius;
     }
 
+    /**
+     * Reads the file, and writes it back with whatever settings it doesn't have yet. One that can't be
+     * read is left as it is, for its owner to fix; the defaults count until then.
+     */
     public static void load() {
+        ServerConfig loaded = null;
         if (Files.exists(FILE)) {
             try (Reader reader = Files.newBufferedReader(FILE)) {
-                ServerConfig loaded = GSON.fromJson(reader, ServerConfig.class);
-                if (loaded != null) instance = loaded;
+                loaded = GSON.fromJson(reader, ServerConfig.class);
             } catch (IOException | JsonParseException e) {
-                CraftySearch.LOGGER.warn("Could not read {}, using defaults", FILE, e);
+                CraftySearch.LOGGER.warn("Could not read {}, using the defaults until it's fixed", FILE, e);
+                instance = new ServerConfig();
+                return;
             }
         }
+        instance = loaded == null ? new ServerConfig() : loaded;
         instance.maxRadius = Math.clamp(instance.maxRadius, 0, RADIUS_LIMIT);
         try {
-            Files.createDirectories(FILE.getParent());
-            try (Writer writer = Files.newBufferedWriter(FILE)) {
-                GSON.toJson(instance, writer);
-            }
+            SafeFiles.write(FILE, GSON.toJson(instance));
         } catch (IOException e) {
             CraftySearch.LOGGER.warn("Could not write {}", FILE, e);
         }

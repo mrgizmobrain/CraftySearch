@@ -2,6 +2,7 @@ package com.craftysearch.client.background;
 
 import com.craftysearch.client.compat.IpnLockedSlots;
 import com.craftysearch.client.config.ClientConfig;
+import com.craftysearch.client.gui.Texts;
 import com.craftysearch.client.highlight.Highlights;
 import com.craftysearch.client.live.ServerMode;
 import com.craftysearch.client.live.ServerOutbox;
@@ -88,7 +89,7 @@ public final class StorageActions {
         }
         Highlights.show(mc, total.sources(), total.key());
         mc.player.sendOverlayMessage(Component.translatable("craftysearch.highlight.shown",
-                total.sources().size(), total.display().getHoverName()));
+                Texts.containers(total.sources().size()), total.display().getHoverName()));
     }
 
     /** How much a click on a tile takes. */
@@ -170,9 +171,10 @@ public final class StorageActions {
             if (player == null || mc.level == null) return null;
             Map<ItemKey, Integer> wanted = new LinkedHashMap<>();
             Set<MemoryEntry> containers = new LinkedHashSet<>();
+            List<ItemTotal> totals = StorageIndex.compute(mc);
             for (Map.Entry<ItemKey, Integer> e : stacks.entrySet()) {
                 // Each tile says for itself why it can't come (none left, out of reach, only kept ones).
-                List<MemoryEntry> inReach = takeSources(mc, e.getKey());
+                List<MemoryEntry> inReach = takeSources(mc, e.getKey(), totals);
                 if (inReach == null) continue;
                 wanted.put(e.getKey(), e.getValue());
                 containers.addAll(inReach);
@@ -423,19 +425,28 @@ public final class StorageActions {
         return true;
     }
 
-    /** The shulker box lying loose in storage that holds the most of {@code tile}, as its own panel tile, or null. */
+    /**
+     * The shulker box lying loose in storage that holds the most of {@code tile}, as its own panel
+     * tile, or null. In client-only mode one within reach comes before a fuller one that isn't,
+     * since only that one can be taken.
+     */
     private static @Nullable ItemTotal boxHolding(Minecraft mc, ItemKey tile) {
         ItemTotal best = null;
         long bestCount = 0;
+        boolean bestInReach = false;
         for (ItemTotal candidate : StorageIndex.compute(mc)) {
             if (candidate.inStorage() <= 0) continue;
-            long[] count = {0};
-            StorageIndex.forEachInBox(candidate.display(), 1, (inner, n) -> {
-                if (tile.matchesTile(inner)) count[0] += n;
-            });
-            if (count[0] > bestCount) {
+            long count = 0;
+            for (ItemKey.Inside inside : candidate.key().inside()) {
+                if (inside.tile().equals(tile)) count += inside.count();
+            }
+            if (count == 0) continue;
+            boolean inReach = ServerMode.active()
+                    || candidate.sources().stream().anyMatch(e -> RecipeStorage.isReachable(mc.player, e));
+            if (best == null || (inReach != bestInReach ? inReach : count > bestCount)) {
                 best = candidate;
-                bestCount = count[0];
+                bestCount = count;
+                bestInReach = inReach;
             }
         }
         return best;
@@ -482,9 +493,14 @@ public final class StorageActions {
      * queued jobs may have changed. Null after telling the player why there are none.
      */
     private static @Nullable List<MemoryEntry> takeSources(Minecraft mc, ItemKey tile) {
+        return takeSources(mc, tile, StorageIndex.compute(mc));
+    }
+
+    /** The same, from totals worked out already. */
+    private static @Nullable List<MemoryEntry> takeSources(Minecraft mc, ItemKey tile, List<ItemTotal> totals) {
         LocalPlayer player = mc.player;
         if (player == null) return null;
-        ItemTotal total = StorageIndex.compute(mc).stream().filter(t -> t.key().equals(tile)).findFirst().orElse(null);
+        ItemTotal total = totals.stream().filter(t -> t.key().equals(tile)).findFirst().orElse(null);
         if (total == null) {
             player.sendOverlayMessage(Component.translatable("craftysearch.storage.gone"));
             return null;
@@ -644,6 +660,8 @@ public final class StorageActions {
         int inventorySlot = sources.getFirst();
         List<Remembered> candidates = StorageIndex.nearbyEntries(mc).stream()
                 .filter(e -> e.kind().acceptsPutAway() && RecipeStorage.isReachable(player, e))
+                // A shulker box never goes into another one, so there's no point in opening it.
+                .filter(e -> e.kind() != ContainerKind.SHULKER_BOX || moving.getItem().canFitInsideContainerItems())
                 .map(e -> Remembered.of(mc, e, moving))
                 .toList();
         List<MemoryEntry> order = PutAwayRule.order(candidates, ClientConfig.get().putAway.fallback).stream()

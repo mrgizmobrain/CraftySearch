@@ -1,8 +1,11 @@
 package com.craftysearch.client.live;
 
+import com.craftysearch.network.CraftRequestPayload;
 import com.craftysearch.network.PutAwayPayload;
 import com.craftysearch.network.TakePayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
@@ -48,9 +51,16 @@ public final class ServerOutbox {
     }
 
     /** At the end of each client tick: the next waiting request, if any. */
-    static void tick() {
+    static void tick(Minecraft mc) {
         sentThisTick = false;
+        // The player left in this very tick: there's no one to send it to.
+        if (mc.getConnection() == null) return;
         CustomPacketPayload next = WAITING.poll();
+        // The player closed the screen while it waited: nothing may be left on its cursor or in its grid.
+        if (!(mc.gui.screen() instanceof AbstractContainerScreen<?>)) {
+            if (next instanceof TakePayload take) next = take.intoInventory();
+            if (next instanceof CraftRequestPayload craft && !craft.has(CraftRequestPayload.CRAFT_TO_INVENTORY)) next = null;
+        }
         if (next != null) {
             ClientPlayNetworking.send(next);
             sentThisTick = true;

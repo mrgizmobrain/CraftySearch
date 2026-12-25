@@ -2,6 +2,7 @@ package com.craftysearch.server;
 
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.ShulkerBoxBlockEntity;
 
 import java.util.List;
 
@@ -12,6 +13,15 @@ import java.util.List;
  */
 final class ContainerInsert {
     private ContainerInsert() {
+    }
+
+    /**
+     * Whether a player could put the stack there by hand. A shulker box turns away shulker boxes only
+     * in its menu's slots, which nothing here goes through.
+     */
+    static boolean accepts(Container container, int slot, ItemStack stack) {
+        return container.canPlaceItem(slot, stack)
+                && (!(container instanceof ShulkerBoxBlockEntity) || stack.getItem().canFitInsideContainerItems());
     }
 
     /** Returns what didn't fit; {@code stack} itself is left untouched. */
@@ -30,7 +40,7 @@ final class ContainerInsert {
         }
         for (Container container : containers) {
             for (int i = 0; i < container.getContainerSize() && !rest.isEmpty(); i++) {
-                if (!container.getItem(i).isEmpty() || !container.canPlaceItem(i, rest)) continue;
+                if (!container.getItem(i).isEmpty() || !accepts(container, i, rest)) continue;
                 container.setItem(i, rest.split(container.getMaxStackSize(rest)));
                 container.setChanged();
             }

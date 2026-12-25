@@ -52,7 +52,7 @@ final class TakeJob extends BackgroundJob {
     private int remaining;
     private int parkIndex = -1;
     private boolean taken;
-    /** For {@link Mode#ALL}: the inventory filled up. */
+    /** The inventory filled up ({@link Mode#ALL}), or had no room for one of the tiles ({@link Mode#STACKS}). */
     private boolean full;
 
     private TakeJob(List<MemoryEntry> containers, Mode mode, ItemKey tile, @Nullable ItemStack exact, boolean toCursor,
@@ -116,10 +116,13 @@ final class TakeJob extends BackgroundJob {
 
     @Override
     Result prepare(Minecraft mc, AbstractContainerMenu menu) {
-        if ((mode == Mode.COUNTED || mode == Mode.ALL || mode == Mode.STACKS)
-                && Parking.roomFor(menu, exact != null ? exact : tile.stack(), targetSlot) == null) {
-            return Result.fail("craftysearch.storage.no_space");
-        }
+        boolean room = switch (mode) {
+            case COUNTED, ALL -> Parking.roomFor(menu, exact != null ? exact : tile.stack(), targetSlot) != null;
+            // Room for one of the tiles is enough to go; each is checked again when its turn comes.
+            case STACKS -> stacks.keySet().stream().anyMatch(key -> Parking.roomFor(menu, key.stack(), -1) != null);
+            case STACK, ONE, THROW -> true;
+        };
+        if (!room) return Result.fail("craftysearch.storage.no_space");
         if (needsParking()) {
             parkIndex = Parking.emptySlot(mc.player.getInventory());
             if (parkIndex < 0) return Result.fail("craftysearch.storage.need_free_slot");
@@ -140,23 +143,31 @@ final class TakeJob extends BackgroundJob {
         };
     }
 
-    /** One stack per step, of the first tile still wanted that this container has. */
+    /**
+     * One stack per step, of the first tile still wanted that this container has. A tile there's
+     * no room for is given up without a click; the others may still join stacks of theirs.
+     */
     private Result takeStacks(Minecraft mc, AbstractContainerMenu container, List<Slot> slots, boolean[] kept) {
         for (Map.Entry<ItemKey, Integer> wanted : stacks.entrySet()) {
             if (wanted.getValue() <= 0) continue;
             int index = biggestMatch(slots, kept, wanted.getKey());
             if (index < 0) continue;
             Slot slot = slots.get(index);
-            int moved = kept[index] ? Parking.moveAllButOne(mc, container, slot) : Parking.quickMoveOut(mc, container, slot);
+            int moved = 0;
+            if (Parking.roomFor(container, slot.getItem(), -1) != null) {
+                moved = kept[index] ? Parking.moveAllButOne(mc, container, slot) : Parking.quickMoveOut(mc, container, slot);
+            }
             if (moved <= 0) {
                 full = true;
-                return taken ? Result.DONE_NO_MESSAGE : Result.fail("craftysearch.storage.no_space");
+                wanted.setValue(0);
+                continue;
             }
             taken = true;
             wanted.setValue(wanted.getValue() - 1);
             return stacksLeft() ? Result.AGAIN : Result.DONE_NO_MESSAGE;
         }
-        return Result.NEXT;
+        if (stacksLeft()) return Result.NEXT;
+        return taken ? Result.DONE_NO_MESSAGE : Result.fail("craftysearch.storage.no_space");
     }
 
     private boolean stacksLeft() {
@@ -272,14 +283,14 @@ final class TakeJob extends BackgroundJob {
         return switch (mode) {
             case COUNTED, THROW -> remaining <= 0;
             case ALL -> full;
-            case STACKS -> full || !stacksLeft();
+            case STACKS -> !stacksLeft();
             case STACK, ONE -> taken;
         };
     }
 
     @Override
     Result finish(Minecraft mc, AbstractContainerMenu menu, long now) {
-        if (!taken) return Result.fail("craftysearch.storage.gone");
+        if (!taken) return Result.fail(full ? "craftysearch.storage.no_space" : "craftysearch.storage.gone");
         if (toCursor) toCursor(mc, menu);
         return Result.done(null);
     }

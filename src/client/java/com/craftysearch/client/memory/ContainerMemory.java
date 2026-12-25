@@ -1,6 +1,7 @@
 package com.craftysearch.client.memory;
 
 import com.craftysearch.CraftySearch;
+import com.craftysearch.SafeFiles;
 import com.craftysearch.storage.ContainerKey;
 import com.craftysearch.storage.ContainerKind;
 import com.craftysearch.storage.ItemKey;
@@ -22,6 +23,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.util.Util;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -33,10 +35,8 @@ import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.Reader;
-import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -48,6 +48,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * Client-side memory of container contents (spec 4.2), kept per server or world and per
@@ -73,6 +74,8 @@ public final class ContainerMemory {
     /** Item components (enchantments and the like) reference the server's registries. */
     private @Nullable RegistryOps<JsonElement> ops;
     private final Map<ResourceKey<Level>, Dimension> dimensions = new HashMap<>();
+    /** Saves being written, one after the other. A slow disk or a virus scanner can take long enough to see. */
+    private CompletableFuture<Void> writing = CompletableFuture.completedFuture(null);
     private int version;
     private int ticks;
 
@@ -87,14 +90,15 @@ public final class ContainerMemory {
 
     public void open(Minecraft mc, HolderLookup.Provider registries) {
         close();
-        worldDir = FabricLoader.getInstance().getGameDir()
-                .resolve(CraftySearch.MOD_ID).resolve("memory").resolve(worldId(mc));
+        worldDir = worldDir(mc);
         ops = RegistryOps.create(JsonOps.INSTANCE, registries);
         CraftySearch.LOGGER.debug("Container memory at {}", worldDir);
     }
 
     public void close() {
         saveDirty();
+        // The next world opened may be this one again, and reads what was just saved.
+        writing.join();
         dimensions.clear();
         worldDir = null;
         ops = null;
@@ -265,10 +269,14 @@ public final class ContainerMemory {
         int skipped = 0;
         try (Reader reader = Files.newBufferedReader(file)) {
             JsonObject root = JsonParser.parseReader(reader).getAsJsonObject();
+            boolean current = root.has("version") && root.get("version").getAsInt() == FORMAT_VERSION;
             for (JsonElement element : root.getAsJsonArray("entries")) {
                 try {
                     MemoryEntry entry = readEntry(element.getAsJsonObject(), ops);
-                    if (entry != null) dim.put(entry);
+                    if (entry == null) continue;
+                    dim.put(entry);
+                    // As it stands in the file, so the first save needn't encode every container again.
+                    if (current) dim.encoded.put(entry.key(), element.toString());
                 } catch (RuntimeException e) {
                     skipped++;
                     CraftySearch.LOGGER.debug("Skipped an unreadable container memory entry in {}", file, e);
@@ -277,47 +285,39 @@ public final class ContainerMemory {
         } catch (IOException | RuntimeException e) {
             // RuntimeException covers malformed JSON (JsonParseException, IllegalStateException, ...).
             CraftySearch.LOGGER.warn("Could not read container memory {}", file, e);
-            backUp(file);
+            SafeFiles.keepCopy(file);
             return dim;
         }
         if (skipped > 0) {
             CraftySearch.LOGGER.warn("Skipped {} unreadable entries in container memory {}", skipped, file);
-            backUp(file);
+            SafeFiles.keepCopy(file);
+            // Written again without them, or every join would find them and keep another copy.
+            dim.dirty = true;
         }
         return dim;
     }
 
-    /** Keeps a copy of a memory file that couldn't be read in full, next to it. */
-    private static void backUp(Path file) {
-        Path copy = file.resolveSibling(file.getFileName() + ".broken-" + System.currentTimeMillis());
-        try {
-            Files.copy(file, copy);
-            CraftySearch.LOGGER.warn("Kept a copy of it as {}", copy.getFileName());
-        } catch (IOException e) {
-            CraftySearch.LOGGER.warn("Could not back up {}", file, e);
-        }
-    }
-
-    private static void save(Dimension dim, RegistryOps<JsonElement> ops) {
-        JsonObject root = new JsonObject();
-        root.addProperty("version", FORMAT_VERSION);
-        JsonArray entries = new JsonArray();
-        // Encoding every item is the slow part of a save, so each entry keeps its JSON until it changes.
+    private void save(Dimension dim, RegistryOps<JsonElement> ops) {
+        StringBuilder json = new StringBuilder("{\"version\":").append(FORMAT_VERSION).append(",\"entries\":[");
+        // Encoding every item is the slow part of a save, so each entry keeps its JSON until it changes. As text:
+        // it takes a fraction of the memory, and putting the file together is only joining it (Dec 25).
+        String separator = "";
         for (Map.Entry<ContainerKey, MemoryEntry> e : dim.entries.entrySet()) {
-            entries.add(dim.encoded.computeIfAbsent(e.getKey(), key -> writeEntry(e.getValue(), ops)));
+            json.append(separator).append(dim.encoded.computeIfAbsent(e.getKey(), key -> writeEntry(e.getValue(), ops).toString()));
+            separator = ",";
         }
-        root.add("entries", entries);
-        try {
-            Files.createDirectories(dim.file.getParent());
-            Path tmp = dim.file.resolveSibling(dim.file.getFileName() + ".tmp");
-            try (Writer writer = Files.newBufferedWriter(tmp)) {
-                writer.write(root.toString());
+        json.append("]}");
+        dim.dirty = false;
+        writing = writing.thenRunAsync(() -> {
+            try {
+                SafeFiles.write(dim.file, json);
+            // An error too: thrown from here, it would keep every later save from being written.
+            } catch (IOException | RuntimeException | Error e) {
+                CraftySearch.LOGGER.warn("Could not save container memory {}", dim.file, e);
+                // For the next save to try again.
+                dim.dirty = true;
             }
-            Files.move(tmp, dim.file, StandardCopyOption.REPLACE_EXISTING);
-            dim.dirty = false;
-        } catch (IOException e) {
-            CraftySearch.LOGGER.warn("Could not save container memory {}", dim.file, e);
-        }
+        }, Util.ioPool());
     }
 
     /**
@@ -404,18 +404,36 @@ public final class ContainerMemory {
 
     // ---- Naming ----
 
-    /** A folder name for the current world: the save folder in singleplayer, the address in multiplayer. */
-    private static String worldId(Minecraft mc) {
+    /** The current world's folder, named after the save's folder in singleplayer and the address in multiplayer. */
+    private static Path worldDir(Minecraft mc) {
+        Path memory = FabricLoader.getInstance().getGameDir().resolve(CraftySearch.MOD_ID).resolve("memory");
         IntegratedServer server = mc.getSingleplayerServer();
         if (server != null) {
             Path root = server.getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize();
-            return "local/" + sanitize(String.valueOf(root.getFileName()));
+            return folder(memory.resolve("local"), String.valueOf(root.getFileName()));
         }
         ServerData data = mc.getCurrentServer();
-        if (data != null) {
-            return "server/" + sanitize(data.ip);
+        return data == null ? memory.resolve("unknown") : folder(memory.resolve("server"), data.ip);
+    }
+
+    /**
+     * Letters outside a-z all become "_", so a name with some gets its hash as well: without it, two worlds
+     * named in Cyrillic or Chinese, say, could share one memory. Until Dec 25 they did, and the first of them
+     * to be opened now takes over what was remembered.
+     */
+    private static Path folder(Path parent, String name) {
+        Path plain = parent.resolve(sanitize(name));
+        if (name.chars().allMatch(c -> c < 128)) return plain;
+        Path own = parent.resolve(plain.getFileName() + "-" + Integer.toHexString(name.hashCode()));
+        if (Files.isDirectory(plain) && !Files.exists(own)) {
+            try {
+                Files.move(plain, own);
+            } catch (IOException e) {
+                CraftySearch.LOGGER.warn("Could not move container memory {} to {}", plain, own, e);
+                return plain;
+            }
         }
-        return "unknown";
+        return own;
     }
 
     private static String fileName(ResourceKey<Level> dimension) {
@@ -435,9 +453,10 @@ public final class ContainerMemory {
         final Map<BlockPos, ContainerKey> index = new HashMap<>();
         /** Carts found missing at the last check; a second miss in a row forgets them. Not saved. */
         final Set<UUID> missing = new HashSet<>();
-        /** Each entry's JSON from the last save, until the entry changes. */
-        final Map<ContainerKey, JsonObject> encoded = new HashMap<>();
-        boolean dirty;
+        /** Each entry's JSON, as loaded or last saved, until the entry changes. */
+        final Map<ContainerKey, String> encoded = new HashMap<>();
+        /** Set again from the writing thread when a save fails. */
+        volatile boolean dirty;
 
         Dimension(Path file) {
             this.file = file;
