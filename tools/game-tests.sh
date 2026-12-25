@@ -21,7 +21,7 @@ pids=()
 for part in $(seq 1 "$CLIENTS"); do
   dir="$OUT/$part"
   share="$part/$CLIENTS"; [ -n "$REPEAT" ] && share=1/1
-  rm -rf "$dir" "$dir.log"; mkdir -p "$dir"
+  rm -rf "$dir" "$dir.log" "$dir.exit"; mkdir -p "$dir"
   if [ -n "$MODS" ]; then
     mkdir "$dir/mods"; cp "$MODS"/*.jar "$dir/mods/"
     [ -d "$MODS/../config" ] && cp -r "$MODS/../config" "$dir/config" && rm -f "$dir"/config/craftysearch-*.json
@@ -34,16 +34,22 @@ for part in $(seq 1 "$CLIENTS"); do
       "-Dcraftysearch.test.part=$share" "-Dcraftysearch.test.times=${REPEAT:-1}" \
       "@$W\\build\\loom-cache\\argFiles\\runClientGameTest" -XX:StackShadowPages=32 --sun-misc-unsafe-memory-access=allow \
       --enable-native-access=ALL-UNNAMED -Dfile.encoding=UTF-8 -Duser.country=US -Duser.language=en \
-      net.fabricmc.devlaunchinjector.Main > "$OUT/$part.log" 2>&1; echo "exit $?" >> "$OUT/$part.log" ) &
+      net.fabricmc.devlaunchinjector.Main > "$OUT/$part.log" 2>&1; echo $? > "$OUT/$part.exit" ) &
   pids+=($!)
 done
 wait "${pids[@]}"
 failed=0
+played=0
 for part in $(seq 1 "$CLIENTS"); do
-  log="$OUT/$part.log"
-  echo "client $part: $(tail -1 "$log"), $(grep -c '\[test\] PASS' "$log") passed, $(grep -c '\[test\] FAIL' "$log") failed ($log)"
+  log="$OUT/$part.log"; code=$(cat "$OUT/$part.exit")
+  # Some versions colour their log.
+  sed -i 's/\x1b\[[0-9;]*m//g' "$log"
+  passes=$(grep -c '\[test\] PASS' "$log"); fails=$(grep -c '\[test\] FAIL' "$log")
+  echo "client $part: exit $code, $passes passed, $fails failed ($log)"
   grep -hE '\[test\] FAIL|\[time\]' "$log" | sed -E 's/^\[[0-9:]+\] \[[^]]*\] \([^)]*\) //' | cut -c1-260
-  [ "$(tail -1 "$log")" = "exit 0" ] || failed=1
+  [ "$code" = 0 ] || failed=1
+  played=$((played + passes + fails))
 done
+[ "$played" -gt 0 ] || { echo "No case has \"$1\" in its name."; failed=1; }
 echo "took $(( $(date +%s) - start )) s"
 exit $failed

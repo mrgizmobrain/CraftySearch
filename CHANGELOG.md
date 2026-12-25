@@ -18,6 +18,7 @@
 - Fixed (client-only mode): crafting was refused with a full inventory even when there was room in a stack of the same item.
 - Fixed (client-only mode): worlds and servers with names in other alphabets shared one memory of containers. Each has its own now.
 - Fixed (client-only mode): "Mute my containers" also hid other sounds at a container, such as someone walking past.
+- Fixed: without Inventory Profiles Next installed, the log had harmless "Error loading class" warnings about it.
 - Fixed: "1 containers" is now "1 container".
 
 ## 1.0.0
