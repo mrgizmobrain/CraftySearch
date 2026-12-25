@@ -2,6 +2,7 @@
   "required": true,
   "minVersion": "0.8",
   "package": "com.craftysearch.client.mixin",
+  "plugin": "com.craftysearch.client.compat.IpnMixins",
   "compatibilityLevel": "JAVA_21",
   "client": [
     "AbstractContainerScreenAccessor",
@@ -10,9 +11,6 @@
     "AbstractRecipeBookScreenMixin",
     "ClientPacketListenerMixin",
     "CraftingRecipeBookComponentMixin",
-    "IpnActionsMixin",
-    "IpnContinuousCraftingMixin",
-    "IpnSlotHighlightMixin",
     "LocalPlayerMixin",
     "MultiPlayerGameModeMixin",
     "OverlayRecipeButtonAccessor",

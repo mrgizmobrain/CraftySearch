@@ -43,10 +43,12 @@ public class CraftySearchTests implements FabricClientGameTest {
         SUITES.put("server", (tests, name) -> tests.inWorld(name, true, cases -> {
             PanelCases.add(cases);
             ServerCases.add(cases);
+            IpnCases.add(cases, true);
         }));
         SUITES.put("client", (tests, name) -> tests.inWorld(name, false, cases -> {
             PanelCases.add(cases);
             ClientCases.add(cases);
+            IpnCases.add(cases, false);
         }));
         SUITES.put("safety", (tests, name) -> SafetyCases.run(tests, name));
         // Only measures, so it has to be asked for.

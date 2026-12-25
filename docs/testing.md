@@ -44,6 +44,9 @@ minutes. It ends with how many passed and failed per window, and a line for each
 - **"random actions lose nothing"** clicks, scrolls, throws and puts away in a random order with a nearly full inventory,
   in both modes, and counts every item after each burst. The order is the same every time, and a failure lists what was
   done before it.
+- **"with IPN: ..."** (`IpnCases`) joins in when Inventory Profiles Next is among the `MODS`: locked slots, sorting during a job,
+  and whether what the mod hooks into is still there. Play them when IPN has a new version: the mod finds its way into IPN by
+  name, and says nothing if a name is gone.
 - After every case, `Wire` sends the mod's packets through the same steps as a real server would. Singleplayer skips
   compressing and framing, so a packet that's too big works there and disconnects players on a server.
 
